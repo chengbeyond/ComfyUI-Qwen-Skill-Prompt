@@ -1,6 +1,7 @@
 import importlib.util
 import io
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -10,6 +11,9 @@ import time
 import unittest
 from unittest.mock import Mock, patch
 import urllib.error
+
+if os.name == 'nt':
+    import _winapi
 
 
 spec = importlib.util.spec_from_file_location('qwen_skill_runtime_tests', Path(__file__).resolve().parents[1] / 'runtime.py')
@@ -39,6 +43,48 @@ class RuntimeTests(unittest.TestCase):
             for name in ('../outside.gguf', str(Path(directory) / 'outside.gguf'), 'missing.gguf'):
                 with self.subTest(name=name), self.assertRaises(ValueError):
                     runtime.resolve_model(root, name)
+
+    def make_symlink(self, source, target, directory=False):
+        try:
+            os.symlink(source, target, target_is_directory=directory)
+        except OSError as error:
+            if directory and os.name == 'nt':
+                _winapi.CreateJunction(str(source), str(target))
+                return
+            self.skipTest(f'当前系统不允许创建测试符号链接：{error}')
+
+    def test_linked_model_directory_is_scanned_and_loadable(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / 'models'
+            root.mkdir()
+            external = Path(directory) / 'lm-studio' / 'linked'
+            external.mkdir(parents=True)
+            (external / 'external.gguf').touch()
+            (external / 'mmproj-external.gguf').touch()
+            self.make_symlink(external, root / 'linked', directory=True)
+            listed = sorted(path.relative_to(root).as_posix() for path in runtime.iter_gguf_files(root))
+            self.assertEqual(listed, ['linked/external.gguf', 'linked/mmproj-external.gguf'])
+            self.assertEqual(runtime.resolve_model(root, 'linked/external.gguf'), root.resolve() / 'linked' / 'external.gguf')
+
+    def test_linked_model_file_is_loadable(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / 'models'
+            root.mkdir()
+            external = Path(directory) / 'external.gguf'
+            external.touch()
+            self.make_symlink(external, root / 'linked.gguf')
+            self.assertEqual([path.name for path in runtime.iter_gguf_files(root)], ['linked.gguf'])
+            self.assertEqual(runtime.resolve_model(root, 'linked.gguf'), root.resolve() / 'linked.gguf')
+
+    def test_directory_link_cycle_is_scanned_once(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / 'models'
+            nested = root / 'nested'
+            nested.mkdir(parents=True)
+            (nested / 'inner.gguf').touch()
+            self.make_symlink(root, nested / 'loop', directory=True)
+            listed = sorted(path.relative_to(root).as_posix() for path in runtime.iter_gguf_files(root))
+            self.assertEqual(listed, ['nested/inner.gguf'])
 
     def test_default_executable_uses_vulkan_without_configuration(self):
         with tempfile.TemporaryDirectory() as directory:

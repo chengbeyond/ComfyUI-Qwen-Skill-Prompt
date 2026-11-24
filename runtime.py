@@ -12,6 +12,7 @@ import threading
 import time
 import urllib.error
 import urllib.request
+from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -34,10 +35,32 @@ class ModelSettings:
     vision_on_gpu: bool = True
 
 
+def iter_gguf_files(root: Path) -> Iterator[Path]:
+    """递归列出 root 下的 GGUF 文件，跟随指向外部的符号链接 / junction，按真实目录去重以避开链接成环。"""
+    pending = [root]
+    seen = {root.resolve()}
+    while pending:
+        directory = pending.pop()
+        try:
+            entries = list(directory.iterdir())
+        except OSError as error:
+            LOGGER.warning('跳过无法读取的模型目录：%s；%s', directory, error)
+            continue
+        for path in entries:
+            if path.is_dir():
+                real = path.resolve()
+                if real not in seen:
+                    seen.add(real)
+                    pending.append(path)
+            elif path.suffix.lower() == '.gguf' and path.is_file():
+                yield path
+
+
 def resolve_model(root: Path, name: str) -> Path:
     root = root.resolve()
-    path = (root / name).resolve()
-    if not path.is_relative_to(root) or not path.is_file() or path.suffix.lower() != '.gguf':
+    # 只做词法包含性检查：把模型留在其他磁盘、在 models/LLM 里放符号链接或 junction 是允许的用法，不能按真实路径判越界。
+    path = Path(os.path.normpath(root / name))
+    if not path.is_relative_to(root) or path.suffix.lower() != '.gguf' or not path.is_file():
         raise ValueError(f'模型不存在或不在允许的 GGUF 目录中：{name}')
     return path
 

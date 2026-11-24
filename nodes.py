@@ -10,7 +10,7 @@ import folder_paths
 from comfy_api.latest import io
 
 from .media import MAX_REFERENCE_IMAGES, build_user_content
-from .runtime import LOGGER, LocalServer, ModelSettings, resolve_executable, resolve_model
+from .runtime import LOGGER, LocalServer, ModelSettings, iter_gguf_files, resolve_executable, resolve_model
 from .skills import SkillSelection, discover_skills, load_skill, routing_selection, skill_fingerprint, skill_options
 
 
@@ -30,12 +30,10 @@ SYSTEM_PROMPT = (
 
 
 def model_names(projector: bool) -> list[str]:
-    root = MODEL_ROOT.resolve()
     return sorted(
         path.relative_to(MODEL_ROOT).as_posix()
-        for path in MODEL_ROOT.rglob('*.gguf')
-        if path.is_file() and path.resolve().is_relative_to(root)
-        and ('mmproj' in path.name.lower()) == projector
+        for path in iter_gguf_files(MODEL_ROOT)
+        if ('mmproj' in path.name.lower()) == projector
     )
 
 
