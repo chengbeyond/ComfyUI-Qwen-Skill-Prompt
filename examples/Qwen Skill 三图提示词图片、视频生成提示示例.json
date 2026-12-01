@@ -1,0 +1,1222 @@
+{
+  "id": "c387a3b0-fbda-46d1-9c76-44840000ec29",
+  "revision": 0,
+  "last_node_id": 20,
+  "last_link_id": 15,
+  "nodes": [
+    {
+      "id": 1,
+      "type": "QwenSkillModelLoader",
+      "pos": [
+        966.0567161459351,
+        14.726839530495909
+      ],
+      "size": [
+        526.6228534546024,
+        260
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "Qwen 模型",
+          "type": "QWEN_SKILL_MODEL",
+          "links": [
+            1
+          ]
+        }
+      ],
+      "title": "① 本地 Qwen 模型",
+      "properties": {
+        "aux_id": "chengbeyond/ComfyUI-Qwen-Skill-Prompt",
+        "ver": "d1cd53edd59813c8844667d5498de36d8bd37478",
+        "Node name for S&R": "QwenSkillModelLoader",
+        "ue_properties": {
+          "widget_ue_connectable": {},
+          "input_ue_unconnectable": {},
+          "version": "7.8"
+        }
+      },
+      "widgets_values": [
+        "Qwen3.5-9B/Qwen3.5-9B-Uncensored-HauhauCS-Aggressive-Q8_0.gguf",
+        "Qwen3.5-9B/mmproj-Qwen3.5-9B-Uncensored-HauhauCS-Aggressive-BF16.gguf",
+        16384,
+        -1,
+        2048,
+        true,
+        ""
+      ],
+      "widgets_values_named": {
+        "model_name": "Qwen3.5-9B/Qwen3.5-9B-Uncensored-HauhauCS-Aggressive-Q8_0.gguf",
+        "projector_name": "Qwen3.5-9B/mmproj-Qwen3.5-9B-Uncensored-HauhauCS-Aggressive-BF16.gguf",
+        "context_size": 16384,
+        "gpu_layers": -1,
+        "reserve_vram_mb": 2048,
+        "vision_on_gpu": true,
+        "server_path": ""
+      }
+    },
+    {
+      "id": 2,
+      "type": "QwenPromptSkillLoader",
+      "pos": [
+        966.0567161459351,
+        326.6259573323433
+      ],
+      "size": [
+        515.333374853527,
+        338.83334371338174
+      ],
+      "flags": {},
+      "order": 1,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "Skill 规则",
+          "type": "QWEN_PROMPT_SKILL",
+          "links": [
+            2
+          ]
+        }
+      ],
+      "title": "② Skill 选择与补充规则",
+      "properties": {
+        "aux_id": "chengbeyond/ComfyUI-Qwen-Skill-Prompt",
+        "ver": "d1cd53edd59813c8844667d5498de36d8bd37478",
+        "Node name for S&R": "QwenPromptSkillLoader",
+        "ue_properties": {
+          "widget_ue_connectable": {},
+          "input_ue_unconnectable": {},
+          "version": "7.8"
+        }
+      },
+      "widgets_values": [
+        "h3-image-prompt-writing",
+        true,
+        "",
+        "根据用户原始提示词与实际参考图直接交付完善后的中文成品提示词，不提问、不解释、不复述任务。Skill 只提供写作方法，严格区分每张参考图的用途，写明观察到的实际颜色、款式与姿态；不得混用人物身份或编造未提供的图片。"
+      ],
+      "widgets_values_named": {
+        "skill_name": "h3-image-prompt-writing",
+        "include_references": true,
+        "extra_directory": "",
+        "instructions": "根据用户原始提示词与实际参考图直接交付完善后的中文成品提示词，不提问、不解释、不复述任务。Skill 只提供写作方法，严格区分每张参考图的用途，写明观察到的实际颜色、款式与姿态；不得混用人物身份或编造未提供的图片。"
+      }
+    },
+    {
+      "id": 3,
+      "type": "QwenSkillPromptGenerate",
+      "pos": [
+        1518.7760417074642,
+        15.389116866035238
+      ],
+      "size": [
+        284.612890625,
+        460
+      ],
+      "flags": {},
+      "order": 12,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "model",
+          "type": "QWEN_SKILL_MODEL",
+          "link": 1
+        },
+        {
+          "name": "skill",
+          "shape": 7,
+          "type": "QWEN_PROMPT_SKILL",
+          "link": 2
+        },
+        {
+          "name": "images.image_0",
+          "shape": 7,
+          "type": "IMAGE",
+          "link": 4
+        },
+        {
+          "name": "images.image_1",
+          "shape": 7,
+          "type": "IMAGE",
+          "link": 5
+        },
+        {
+          "name": "images.image_2",
+          "shape": 7,
+          "type": "IMAGE",
+          "link": 6
+        },
+        {
+          "name": "images.image_3",
+          "shape": 7,
+          "type": "IMAGE",
+          "link": null
+        },
+        {
+          "name": "images.image_4",
+          "shape": 7,
+          "type": "IMAGE",
+          "link": null
+        },
+        {
+          "name": "request",
+          "type": "STRING",
+          "widget": {
+            "name": "request"
+          },
+          "link": 3
+        }
+      ],
+      "outputs": [
+        {
+          "name": "提示词",
+          "type": "STRING",
+          "links": [
+            8
+          ]
+        },
+        {
+          "name": "执行信息",
+          "type": "STRING",
+          "links": null
+        }
+      ],
+      "title": "③ 结合文字、Skill 和参考图完善提示词",
+      "properties": {
+        "aux_id": "chengbeyond/ComfyUI-Qwen-Skill-Prompt",
+        "ver": "d1cd53edd59813c8844667d5498de36d8bd37478",
+        "Node name for S&R": "QwenSkillPromptGenerate",
+        "ue_properties": {
+          "widget_ue_connectable": {},
+          "input_ue_unconnectable": {},
+          "version": "7.8"
+        }
+      },
+      "widgets_values": [
+        "结合参考图编写一段可直接用于 Qwen Image 的图像生成提示词。",
+        "人物、服装、身份：保留五官、脸型、肤色与发型，保持人物一致性\n",
+        "中文",
+        1536,
+        7,
+        "fixed",
+        0.7,
+        768
+      ],
+      "widgets_values_named": {
+        "request": "结合参考图编写一段可直接用于 Qwen Image 的图像生成提示词。",
+        "reference_roles": "人物、服装、身份：保留五官、脸型、肤色与发型，保持人物一致性\n",
+        "language": "中文",
+        "max_tokens": 1536,
+        "seed": 7,
+        "control_after_generate": "fixed",
+        "temperature": 0.7,
+        "max_image_size": 768
+      }
+    },
+    {
+      "id": 4,
+      "type": "PrimitiveStringMultiline",
+      "pos": [
+        23.653219393007696,
+        395.9567318914132
+      ],
+      "size": [
+        910,
+        300
+      ],
+      "flags": {},
+      "order": 2,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "STRING",
+          "type": "STRING",
+          "links": [
+            3
+          ]
+        }
+      ],
+      "title": "原始提示词｜在这里输入你的想法",
+      "properties": {
+        "cnr_id": "comfy-core",
+        "ver": "0.45.4",
+        "Node name for S&R": "PrimitiveStringMultiline",
+        "ue_properties": {
+          "widget_ue_connectable": {},
+          "input_ue_unconnectable": {},
+          "version": "7.8"
+        }
+      },
+      "widgets_values": [
+        "图1的女生换上图2的衣服"
+      ],
+      "widgets_values_named": {
+        "value": "图1的女生换上图2的衣服"
+      }
+    },
+    {
+      "id": 5,
+      "type": "LoadImage",
+      "pos": [
+        23.653219393007703,
+        11.625957332343376
+      ],
+      "size": [
+        290,
+        314
+      ],
+      "flags": {},
+      "order": 3,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": [
+            4
+          ]
+        },
+        {
+          "name": "MASK",
+          "type": "MASK",
+          "links": null
+        }
+      ],
+      "title": "参考图1",
+      "properties": {
+        "cnr_id": "comfy-core",
+        "ver": "0.45.4",
+        "Node name for S&R": "LoadImage",
+        "ue_properties": {
+          "widget_ue_connectable": {},
+          "input_ue_unconnectable": {},
+          "version": "7.8"
+        },
+        "guhaiImageValue": "minimax-h3-image_00001.png"
+      },
+      "widgets_values": [
+        "minimax-h3-image_00001.png",
+        "image"
+      ],
+      "widgets_values_named": {
+        "image": "minimax-h3-image_00001.png",
+        "upload": "image"
+      }
+    },
+    {
+      "id": 6,
+      "type": "LoadImage",
+      "pos": [
+        333.6532193930077,
+        11.625957332343376
+      ],
+      "size": [
+        290,
+        314
+      ],
+      "flags": {},
+      "order": 4,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": [
+            5
+          ]
+        },
+        {
+          "name": "MASK",
+          "type": "MASK",
+          "links": null
+        }
+      ],
+      "title": "参考图2",
+      "properties": {
+        "cnr_id": "comfy-core",
+        "ver": "0.45.4",
+        "Node name for S&R": "LoadImage",
+        "ue_properties": {
+          "widget_ue_connectable": {},
+          "input_ue_unconnectable": {},
+          "version": "7.8"
+        },
+        "guhaiImageValue": "PixPin_2026-12-01_13-58-34.png"
+      },
+      "widgets_values": [
+        "PixPin_2026-12-01_13-58-34.png",
+        "image"
+      ],
+      "widgets_values_named": {
+        "image": "PixPin_2026-12-01_13-58-34.png",
+        "upload": "image"
+      }
+    },
+    {
+      "id": 7,
+      "type": "LoadImage",
+      "pos": [
+        643.6532193930077,
+        11.625957332343376
+      ],
+      "size": [
+        290,
+        314
+      ],
+      "flags": {},
+      "order": 5,
+      "mode": 4,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": [
+            6
+          ]
+        },
+        {
+          "name": "MASK",
+          "type": "MASK",
+          "links": null
+        }
+      ],
+      "title": "参考图3",
+      "properties": {
+        "cnr_id": "comfy-core",
+        "ver": "0.45.4",
+        "Node name for S&R": "LoadImage",
+        "ue_properties": {
+          "widget_ue_connectable": {},
+          "input_ue_unconnectable": {},
+          "version": "7.8"
+        },
+        "guhaiImageValue": "PixPin_2026-10-08_09-38-08.png"
+      },
+      "widgets_values": [
+        "PixPin_2026-10-08_09-38-08.png",
+        "image"
+      ],
+      "widgets_values_named": {
+        "image": "PixPin_2026-10-08_09-38-08.png",
+        "upload": "image"
+      }
+    },
+    {
+      "id": 9,
+      "type": "GoohaiDisplayAny",
+      "pos": [
+        1836.54913534379,
+        14.726839530495909
+      ],
+      "size": [
+        638.4790522246653,
+        650.7324615152291
+      ],
+      "flags": {},
+      "order": 14,
+      "mode": 0,
+      "inputs": [
+        {
+          "label": "字符串",
+          "name": "Any",
+          "shape": 7,
+          "type": "STRING",
+          "link": 8
+        }
+      ],
+      "outputs": [
+        {
+          "label": "字符串",
+          "name": "Any",
+          "type": "STRING",
+          "links": null
+        }
+      ],
+      "properties": {
+        "aux_id": "goohai/Goohaitools-comfyui",
+        "ver": "0a56151ced23213d349a8857a0dfe908f5aa2aa2",
+        "Node name for S&R": "GoohaiDisplayAny",
+        "gh_font_size": 16,
+        "gh_font_color": "#B2B7BD",
+        "gh_text_style_customized": false,
+        "ue_properties": {
+          "widget_ue_connectable": {},
+          "input_ue_unconnectable": {},
+          "version": "7.8"
+        },
+        "gh_display_preview": {
+          "type": "STRING",
+          "text": "```text\nThe girl in <Picture 1> is <Subject 1>. The outfit in <Picture 2> is <Subject 2>. The target image is a close-up portrait of <Subject 1> wearing <Subject 2>, combining the facial features and hairstyle of <Subject 1> with the upper-body clothing style of <Subject 2>. <Subject 1> retains her original appearance: long black hair parted to the side, fair skin, and a slight smile, captured in a three-quarter view facing slightly right while holding a smartphone. <Subject 2> supplies the exact white tube top transferred to <Subject 1>; the tube top's fabric texture, neckline shape, and strap placement are adopted, but the original blue floral camisole is replaced entirely. <Subject 2> also supplies the denim shorts and the necklace visible in the source, with the necklace positioned at the collarbone of the new composite. The lighting shifts from the soft, warm overhead cabin lights of <Picture 1> to the cooler, slightly greenish fluorescent lighting of a subway corridor, creating a high-contrast look with distinct highlights on the hair and shoulders. The background transforms from a train interior to a tiled subway tunnel with visible yellow safety lines and distant fluorescent tubes, maintaining a shallow depth of field where the background is softly blurred. The composition keeps the subject centered but slightly off-axis, with a tilt to the camera angle reminiscent of a casual, candid street snap. The image contains no text, letters or numbers.\n```\n\nAspect ratio: 3:4",
+          "images": [],
+          "audio": [],
+          "video": []
+        }
+      },
+      "widgets_values": [
+        "STRING"
+      ],
+      "widgets_values_named": {
+        "gh_input_type": "STRING"
+      }
+    },
+    {
+      "id": 10,
+      "type": "QwenSkillVideoPromptGenerate",
+      "pos": [
+        1218.0179021141892,
+        1287.2761055335777
+      ],
+      "size": [
+        505.1739949172945,
+        473.22112466781914
+      ],
+      "flags": {},
+      "order": 13,
+      "mode": 4,
+      "inputs": [
+        {
+          "name": "model",
+          "type": "QWEN_SKILL_MODEL",
+          "link": 13
+        },
+        {
+          "name": "frames",
+          "type": "IMAGE",
+          "link": 10
+        },
+        {
+          "name": "references.image_0",
+          "shape": 7,
+          "type": "IMAGE",
+          "link": 9
+        },
+        {
+          "name": "references.image_1",
+          "shape": 7,
+          "type": "IMAGE",
+          "link": null
+        },
+        {
+          "name": "references.image_2",
+          "shape": 7,
+          "type": "IMAGE",
+          "link": null
+        },
+        {
+          "name": "references.image_3",
+          "shape": 7,
+          "type": "IMAGE",
+          "link": null
+        },
+        {
+          "name": "skill",
+          "shape": 7,
+          "type": "QWEN_PROMPT_SKILL",
+          "link": 12
+        },
+        {
+          "name": "request",
+          "type": "STRING",
+          "widget": {
+            "name": "request"
+          },
+          "link": 11
+        }
+      ],
+      "outputs": [
+        {
+          "name": "提示词",
+          "type": "STRING",
+          "links": [
+            15
+          ]
+        },
+        {
+          "name": "执行信息",
+          "type": "STRING",
+          "links": null
+        }
+      ],
+      "properties": {
+        "aux_id": "chengbeyond/ComfyUI-Qwen-Skill-Prompt",
+        "ver": "a31fbe49bbfc879e7b4e32174845940401ed30da",
+        "Node name for S&R": "QwenSkillVideoPromptGenerate",
+        "ue_properties": {
+          "widget_ue_connectable": {},
+          "input_ue_unconnectable": {},
+          "version": "7.8"
+        }
+      },
+      "widgets_values": [
+        "把视频里的人物替换成参考图中的人物，写一段可直接用于视频生成的提示词。",
+        "人物、服装、身份：保留五官、脸型、肤色与发型，保持人物一致性\n",
+        24,
+        8,
+        "中文",
+        2048,
+        1065274113536713,
+        "randomize",
+        0.7,
+        512
+      ],
+      "widgets_values_named": {
+        "request": "把视频里的人物替换成参考图中的人物，写一段可直接用于视频生成的提示词。",
+        "reference_roles": "人物、服装、身份：保留五官、脸型、肤色与发型，保持人物一致性\n",
+        "fps": 24,
+        "max_frames": 8,
+        "language": "中文",
+        "max_tokens": 2048,
+        "seed": 1065274113536713,
+        "control_after_generate": "randomize",
+        "temperature": 0.7,
+        "max_image_size": 512
+      }
+    },
+    {
+      "id": 11,
+      "type": "LoadImage",
+      "pos": [
+        251.88839416668452,
+        977.1572685178887
+      ],
+      "size": [
+        290,
+        314.0000000000001
+      ],
+      "flags": {},
+      "order": 6,
+      "mode": 4,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": [
+            9
+          ]
+        },
+        {
+          "name": "MASK",
+          "type": "MASK",
+          "links": []
+        }
+      ],
+      "title": "参考图1",
+      "properties": {
+        "cnr_id": "comfy-core",
+        "ver": "0.45.4",
+        "Node name for S&R": "LoadImage",
+        "ue_properties": {
+          "widget_ue_connectable": {},
+          "input_ue_unconnectable": {},
+          "version": "7.8"
+        },
+        "guhaiImageValue": "PixPin_2026-10-08_09-38-08.png"
+      },
+      "widgets_values": [
+        "PixPin_2026-10-08_09-38-08.png",
+        "image"
+      ],
+      "widgets_values_named": {
+        "image": "PixPin_2026-10-08_09-38-08.png",
+        "upload": "image"
+      }
+    },
+    {
+      "id": 12,
+      "type": "PrimitiveStringMultiline",
+      "pos": [
+        251.88839416668452,
+        1391.4880890093955
+      ],
+      "size": [
+        910,
+        300
+      ],
+      "flags": {},
+      "order": 7,
+      "mode": 4,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "STRING",
+          "type": "STRING",
+          "links": [
+            11
+          ]
+        }
+      ],
+      "title": "原始提示词｜在这里输入你的想法",
+      "properties": {
+        "cnr_id": "comfy-core",
+        "ver": "0.45.4",
+        "Node name for S&R": "PrimitiveStringMultiline",
+        "ue_properties": {
+          "widget_ue_connectable": {},
+          "input_ue_unconnectable": {},
+          "version": "7.8"
+        }
+      },
+      "widgets_values": [
+        "将视频1里的人物替换为图一里的人物，保持视频里面其他元素不变"
+      ],
+      "widgets_values_named": {
+        "value": "将视频1里的人物替换为图一里的人物，保持视频里面其他元素不变"
+      }
+    },
+    {
+      "id": 14,
+      "type": "VHS_LoadVideo",
+      "pos": [
+        -6.026483658407926,
+        977.1572685178887
+      ],
+      "size": [
+        210,
+        669
+      ],
+      "flags": {},
+      "order": 8,
+      "mode": 4,
+      "inputs": [
+        {
+          "label": "批次管理",
+          "name": "meta_batch",
+          "shape": 7,
+          "type": "VHS_BatchManager",
+          "link": null
+        },
+        {
+          "name": "vae",
+          "shape": 7,
+          "type": "VAE",
+          "link": null
+        },
+        {
+          "label": "视频",
+          "name": "video",
+          "type": "COMBO",
+          "widget": {
+            "name": "video"
+          },
+          "link": null
+        },
+        {
+          "label": "强制帧率",
+          "name": "force_rate",
+          "type": "FLOAT",
+          "widget": {
+            "name": "force_rate"
+          },
+          "link": null
+        },
+        {
+          "label": "自定义宽度",
+          "name": "custom_width",
+          "type": "INT",
+          "widget": {
+            "name": "custom_width"
+          },
+          "link": null
+        },
+        {
+          "label": "自定义高度",
+          "name": "custom_height",
+          "type": "INT",
+          "widget": {
+            "name": "custom_height"
+          },
+          "link": null
+        },
+        {
+          "label": "帧数读取上限",
+          "name": "frame_load_cap",
+          "type": "INT",
+          "widget": {
+            "name": "frame_load_cap"
+          },
+          "link": null
+        },
+        {
+          "label": "跳过前X帧",
+          "name": "skip_first_frames",
+          "type": "INT",
+          "widget": {
+            "name": "skip_first_frames"
+          },
+          "link": null
+        },
+        {
+          "label": "间隔",
+          "name": "select_every_nth",
+          "type": "INT",
+          "widget": {
+            "name": "select_every_nth"
+          },
+          "link": null
+        },
+        {
+          "label": "格式",
+          "name": "format",
+          "shape": 7,
+          "type": "COMBO",
+          "widget": {
+            "name": "format"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "label": "图像",
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": [
+            10
+          ]
+        },
+        {
+          "label": "帧计数",
+          "name": "frame_count",
+          "type": "INT",
+          "links": null
+        },
+        {
+          "label": "音频",
+          "name": "audio",
+          "type": "AUDIO",
+          "links": null
+        },
+        {
+          "label": "视频信息",
+          "name": "video_info",
+          "type": "VHS_VIDEOINFO",
+          "links": null
+        }
+      ],
+      "title": "加载视频",
+      "properties": {
+        "cnr_id": "comfyui-videohelpersuite",
+        "ver": "4ee72c065db22c9d96c2427954dc69e7b908444b",
+        "Node name for S&R": "VHS_LoadVideo",
+        "ue_properties": {
+          "widget_ue_connectable": {},
+          "input_ue_unconnectable": {},
+          "version": "7.8"
+        }
+      },
+      "widgets_values": {
+        "video": "Sora.mp4",
+        "force_rate": 0,
+        "custom_width": 0,
+        "custom_height": 0,
+        "frame_load_cap": 0,
+        "skip_first_frames": 0,
+        "select_every_nth": 1,
+        "format": "AnimateDiff",
+        "choose video to upload": "image",
+        "videopreview": {
+          "hidden": false,
+          "paused": false,
+          "params": {
+            "filename": "Sora.mp4",
+            "type": "input",
+            "format": "video/mp4",
+            "force_rate": 0,
+            "custom_width": 0,
+            "custom_height": 0,
+            "frame_load_cap": 0,
+            "skip_first_frames": 0,
+            "select_every_nth": 1
+          }
+        }
+      },
+      "widgets_values_named": {
+        "video": "Sora.mp4",
+        "force_rate": 0,
+        "custom_width": 0,
+        "custom_height": 0,
+        "frame_load_cap": 0,
+        "skip_first_frames": 0,
+        "select_every_nth": 1,
+        "format": "AnimateDiff",
+        "choose video to upload": "image",
+        "videopreview": {
+          "hidden": false,
+          "paused": false,
+          "params": {
+            "filename": "Sora.mp4",
+            "type": "input",
+            "format": "video/mp4",
+            "force_rate": 0,
+            "custom_width": 0,
+            "custom_height": 0,
+            "frame_load_cap": 0,
+            "skip_first_frames": 0,
+            "select_every_nth": 1
+          }
+        }
+      }
+    },
+    {
+      "id": 15,
+      "type": "QwenPromptSkillLoader",
+      "pos": [
+        584.4123978884697,
+        977.1572685178887
+      ],
+      "size": [
+        515.333374853527,
+        338.83334371338174
+      ],
+      "flags": {},
+      "order": 9,
+      "mode": 4,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "Skill 规则",
+          "type": "QWEN_PROMPT_SKILL",
+          "links": [
+            12
+          ]
+        }
+      ],
+      "title": "② Skill 选择与补充规则",
+      "properties": {
+        "aux_id": "chengbeyond/ComfyUI-Qwen-Skill-Prompt",
+        "ver": "d1cd53edd59813c8844667d5498de36d8bd37478",
+        "Node name for S&R": "QwenPromptSkillLoader",
+        "ue_properties": {
+          "widget_ue_connectable": {},
+          "input_ue_unconnectable": {},
+          "version": "7.8"
+        }
+      },
+      "widgets_values": [
+        "h3-prompt-writing",
+        true,
+        "",
+        "根据用户原始提示词与实际参考图直接交付完善后的中文成品提示词，不提问、不解释、不复述任务。Skill 只提供写作方法，严格区分每张参考图的用途，写明观察到的实际颜色、款式与姿态；不得混用人物身份或编造未提供的图片。"
+      ],
+      "widgets_values_named": {
+        "skill_name": "h3-prompt-writing",
+        "include_references": true,
+        "extra_directory": "",
+        "instructions": "根据用户原始提示词与实际参考图直接交付完善后的中文成品提示词，不提问、不解释、不复述任务。Skill 只提供写作方法，严格区分每张参考图的用途，写明观察到的实际颜色、款式与姿态；不得混用人物身份或编造未提供的图片。"
+      }
+    },
+    {
+      "id": 16,
+      "type": "QwenSkillModelLoader",
+      "pos": [
+        1206.5363415977174,
+        977.1572685178887
+      ],
+      "size": [
+        526.6228534546024,
+        260
+      ],
+      "flags": {},
+      "order": 10,
+      "mode": 4,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "Qwen 模型",
+          "type": "QWEN_SKILL_MODEL",
+          "links": [
+            13
+          ]
+        }
+      ],
+      "title": "① 本地 Qwen 模型",
+      "properties": {
+        "aux_id": "chengbeyond/ComfyUI-Qwen-Skill-Prompt",
+        "ver": "d1cd53edd59813c8844667d5498de36d8bd37478",
+        "Node name for S&R": "QwenSkillModelLoader",
+        "ue_properties": {
+          "widget_ue_connectable": {},
+          "input_ue_unconnectable": {},
+          "version": "7.8"
+        }
+      },
+      "widgets_values": [
+        "Qwen3.5-9B/Qwen3.5-9B-Uncensored-HauhauCS-Aggressive-Q8_0.gguf",
+        "Qwen3.5-9B/mmproj-Qwen3.5-9B-Uncensored-HauhauCS-Aggressive-BF16.gguf",
+        16384,
+        -1,
+        2048,
+        true,
+        ""
+      ],
+      "widgets_values_named": {
+        "model_name": "Qwen3.5-9B/Qwen3.5-9B-Uncensored-HauhauCS-Aggressive-Q8_0.gguf",
+        "projector_name": "Qwen3.5-9B/mmproj-Qwen3.5-9B-Uncensored-HauhauCS-Aggressive-BF16.gguf",
+        "context_size": 16384,
+        "gpu_layers": -1,
+        "reserve_vram_mb": 2048,
+        "vision_on_gpu": true,
+        "server_path": ""
+      }
+    },
+    {
+      "id": 18,
+      "type": "GoohaiDisplayAny",
+      "pos": [
+        1759.2691248848043,
+        977.1572685178887
+      ],
+      "size": [
+        696.1557440110487,
+        737.2474991948042
+      ],
+      "flags": {},
+      "order": 15,
+      "mode": 4,
+      "inputs": [
+        {
+          "label": "字符串",
+          "name": "Any",
+          "shape": 7,
+          "type": "STRING",
+          "link": 15
+        }
+      ],
+      "outputs": [
+        {
+          "label": "字符串",
+          "name": "Any",
+          "type": "STRING",
+          "links": []
+        }
+      ],
+      "properties": {
+        "aux_id": "goohai/Goohaitools-comfyui",
+        "ver": "0a56151ced23213d349a8857a0dfe908f5aa2aa2",
+        "Node name for S&R": "GoohaiDisplayAny",
+        "gh_font_size": 16,
+        "gh_font_color": "#B2B7BD",
+        "gh_text_style_customized": false,
+        "ue_properties": {
+          "widget_ue_connectable": {},
+          "input_ue_unconnectable": {},
+          "version": "7.8"
+        },
+        "gh_display_preview": {
+          "type": "STRING",
+          "text": "For the target video, at 0.00 seconds into the target video, <Picture 1> (from [Shot 1]) is fully referenced.\n\nintegrated_multimodal_description: [Shot 1] Live-action, cinematic, a medium close-up shot begins from <Picture 1>, framing the young man shown in the reference image: he has short, neat black hair, a fair complexion, and is wearing a plain black short-sleeved T-shirt and blue jeans. He stands against a plain, bright white background with soft, even lighting.\n\nAs the shot progresses, the subject's appearance gradually transitions to match the source video's context while retaining his identity. He remains in a static, centered pose. His facial expression shifts subtly from a neutral, calm look to a slightly furrowed brow and widened eyes, conveying a sense of mild surprise or curiosity. By the end of the shot, his expression softens into a faint, subtle smile.\n\nThe camera maintains a static position throughout, keeping the subject centered in the frame with a shallow depth of field that keeps the background softly blurred.\n\noverall_soundscape: A quiet, ambient indoor hum, likely from air conditioning or ventilation, underpins the scene. There are no distinct physical action sounds, as the subject remains mostly still.\n\nnon_diegetic_music: N/A",
+          "images": [],
+          "audio": [],
+          "video": []
+        }
+      },
+      "widgets_values": [
+        "STRING"
+      ],
+      "widgets_values_named": {
+        "gh_input_type": "STRING"
+      }
+    },
+    {
+      "id": 20,
+      "type": "Fast Groups Bypasser (rgthree)",
+      "pos": [
+        -576.5596110382544,
+        -79.95798803591447
+      ],
+      "size": [
+        473.922921962921,
+        96.67948524242524
+      ],
+      "flags": {},
+      "order": 11,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "label": "可选连接",
+          "name": "OPT_CONNECTION",
+          "type": "*",
+          "links": null
+        }
+      ],
+      "properties": {
+        "matchColors": "",
+        "matchTitle": "",
+        "showNav": true,
+        "showAllGraphs": true,
+        "sort": "position",
+        "customSortAlphabet": "",
+        "toggleRestriction": "default",
+        "ue_properties": {
+          "widget_ue_connectable": {},
+          "input_ue_unconnectable": {},
+          "version": "7.8"
+        }
+      }
+    }
+  ],
+  "links": [
+    [
+      8,
+      3,
+      0,
+      9,
+      0,
+      "STRING"
+    ],
+    [
+      15,
+      10,
+      0,
+      18,
+      0,
+      "STRING"
+    ],
+    [
+      13,
+      16,
+      0,
+      10,
+      0,
+      "QWEN_SKILL_MODEL"
+    ],
+    [
+      10,
+      14,
+      0,
+      10,
+      1,
+      "IMAGE"
+    ],
+    [
+      9,
+      11,
+      0,
+      10,
+      2,
+      "IMAGE"
+    ],
+    [
+      1,
+      1,
+      0,
+      3,
+      0,
+      "QWEN_SKILL_MODEL"
+    ],
+    [
+      2,
+      2,
+      0,
+      3,
+      1,
+      "QWEN_PROMPT_SKILL"
+    ],
+    [
+      4,
+      5,
+      0,
+      3,
+      2,
+      "IMAGE"
+    ],
+    [
+      5,
+      6,
+      0,
+      3,
+      3,
+      "IMAGE"
+    ],
+    [
+      6,
+      7,
+      0,
+      3,
+      4,
+      "IMAGE"
+    ],
+    [
+      3,
+      4,
+      0,
+      3,
+      7,
+      "STRING"
+    ],
+    [
+      12,
+      15,
+      0,
+      10,
+      6,
+      "QWEN_PROMPT_SKILL"
+    ],
+    [
+      11,
+      12,
+      0,
+      10,
+      7,
+      "STRING"
+    ]
+  ],
+  "groups": [
+    {
+      "id": 3,
+      "title": "图片提示词组",
+      "bounding": [
+        -41.871417731388426,
+        -109.95798803591447,
+        2582.4242424242398,
+        916.3636363636355
+      ],
+      "color": "#3f789e",
+      "flags": {}
+    },
+    {
+      "id": 1,
+      "title": "图片视频提示组",
+      "bounding": [
+        -41.871417731388455,
+        893.5361598021022,
+        2614.5710268406497,
+        889.1083787037796
+      ],
+      "color": "#3f789e",
+      "flags": {}
+    }
+  ],
+  "config": {},
+  "extra": {
+    "ue_links": [],
+    "ds": {
+      "scale": 0.7247295000000008,
+      "offset": [
+        573.060910451935,
+        81.91125916032246
+      ]
+    },
+    "links_added_by_ue": [],
+    "frontendVersion": "1.59.6",
+    "VHS_latentpreview": false,
+    "VHS_latentpreviewrate": 0,
+    "VHS_MetadataImage": true,
+    "VHS_KeepIntermediate": true
+  },
+  "version": 0.4,
+  "seed_widgets": {
+    "3": 4,
+    "10": 6
+  }
+}

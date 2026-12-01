@@ -18,7 +18,7 @@ app.registerExtension({
             };
             return;
         }
-        if (nodeData.name !== 'QwenSkillPromptGenerate') return;
+        if (!['QwenSkillPromptGenerate', 'QwenSkillVideoPromptGenerate'].includes(nodeData.name)) return;
         const onExecuted = nodeType.prototype.onExecuted;
         nodeType.prototype.onExecuted = function (message) {
             onExecuted?.apply(this, arguments);

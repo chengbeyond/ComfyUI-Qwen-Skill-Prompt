@@ -102,5 +102,94 @@ class MediaTests(unittest.TestCase):
             media.build_user_content("", None, "", max_image_size=-1)
 
 
+class VideoMediaTests(unittest.TestCase):
+    def test_frame_count_rejects_empty_and_bad_shapes(self):
+        self.assertEqual(media.video_frame_count(torch.zeros((7, 4, 4, 3))), 7)
+        cases = [
+            (torch.zeros((10, 10, 3)), "形状必须为 \\[批次, 高, 宽, 通道\\]"),
+            (torch.zeros((2, 4, 4, 2)), "通道数只支持 1、3、4"),
+            (torch.zeros((0, 4, 4, 3)), "批次为空"),
+            (torch.zeros((1, 0, 4, 3)), "宽高必须大于零"),
+        ]
+        for frames, message in cases:
+            with self.subTest(shape=tuple(frames.shape)), self.assertRaisesRegex(ValueError, message):
+                media.video_frame_count(frames)
+
+    def test_frame_indices_sample_evenly_and_keep_ends(self):
+        for total, limit in ((300, 8), (120, 16), (10, 3), (10, 9)):
+            with self.subTest(total=total, limit=limit):
+                indices = media.frame_indices(total, limit)
+                self.assertEqual(len(indices), limit)
+                self.assertEqual(indices, sorted(set(indices)))
+                self.assertEqual((indices[0], indices[-1]), (0, total - 1))
+
+    def test_frame_indices_keep_all_frames_when_under_limit(self):
+        self.assertEqual(media.frame_indices(5, 8), [0, 1, 2, 3, 4])
+        self.assertEqual(media.frame_indices(8, 8), list(range(8)))
+        self.assertEqual(media.frame_indices(10, 1), [0])
+
+    def test_frame_indices_reject_empty_and_non_positive_limit(self):
+        with self.assertRaisesRegex(ValueError, "为空"):
+            media.frame_indices(0, 8)
+        with self.assertRaisesRegex(ValueError, "必须为正数"):
+            media.frame_indices(10, 0)
+
+    def test_video_labels_use_timestamps_when_fps_given(self):
+        content = media.build_video_content("写提示词", torch.zeros((5, 2, 2, 3)), [0, 2, 4], fps=2.0)
+        self.assertEqual(content[0], {"type": "text", "text": "写提示词"})
+        self.assertEqual(content[1], {"type": "text", "text": "【视频帧】按时间顺序排列的原始画面，提供动作、表情、运镜与场景："})
+        self.assertEqual([block["text"] for block in content if block["type"] == "text" and block["text"].startswith("视频帧")], [
+            "视频帧 1/3：原视频约 0.00 秒处",
+            "视频帧 2/3：原视频约 1.00 秒处",
+            "视频帧 3/3：原视频约 2.00 秒处",
+        ])
+
+    def test_video_labels_fall_back_to_frame_numbers_without_fps(self):
+        content = media.build_video_content("", torch.zeros((3, 1, 1, 3)), [0, 2], fps=0.0)
+        labels = [block["text"] for block in content if block["type"] == "text" and block["text"].startswith("视频帧")]
+        self.assertEqual(labels, ["视频帧 1/2：原视频第 0 帧", "视频帧 2/2：原视频第 2 帧"])
+
+    def test_video_encodes_only_selected_frames(self):
+        frames = torch.zeros((10, 1, 1, 3))
+        for index in range(10):
+            frames[index].fill_(index / 10)
+        content = media.build_video_content("", frames, media.frame_indices(10, 3), fps=0)
+        pixels = [decode_image(block).getpixel((0, 0))[0] for block in content if block["type"] == "image_url"]
+        self.assertEqual(pixels, [0, 102, 230])
+
+    def test_video_frame_size_cap(self):
+        content = media.build_video_content("", torch.zeros((1, 40, 100, 3)), [0], fps=0, max_image_size=50)
+        images = [block for block in content if block["type"] == "image_url"]
+        self.assertEqual(decode_image(images[0]).size, (50, 20))
+
+    def test_video_references_come_before_frames(self):
+        # 节点会把参考图先过 flatten_images，这里直接给 numpy 数组
+        references = [np.full((1, 1, 3), 0.2, dtype=np.float32), np.full((1, 1, 3), 0.8, dtype=np.float32)]
+        content = media.build_video_content("把视频里的人换成参考图的人", torch.zeros((3, 1, 1, 3)), [0, 2],
+                                            fps=0, references=references, reference_roles="人物身份\n\n服装")
+        texts = [block["text"] for block in content if block["type"] == "text"]
+        self.assertEqual(texts[0], "把视频里的人换成参考图的人")
+        self.assertEqual(texts[1], "【参考图】目标人物，视频里出现的人要换成它：")
+        self.assertEqual(texts[2:5], ["参考图1：人物身份", "参考图2：参考图", "【视频帧】按时间顺序排列的原始画面，提供动作、表情、运镜与场景："])
+        images = [decode_image(block).getpixel((0, 0))[0] for block in content if block["type"] == "image_url"]
+        self.assertEqual(images, [51, 204, 0, 0])
+
+    def test_video_without_references_has_no_reference_block(self):
+        content = media.build_video_content("描述视频", torch.zeros((2, 1, 1, 3)), [0, 1], fps=0)
+        self.assertNotIn("【参考图】目标人物，视频里出现的人要换成它：", [block.get("text") for block in content])
+
+    def test_video_rejects_invalid_pixels_and_parameters(self):
+        with self.assertRaisesRegex(ValueError, "NaN"):
+            media.build_video_content("", torch.full((2, 1, 1, 3), float("nan")), [1])
+        with self.assertRaisesRegex(ValueError, "帧率不能为负数"):
+            media.build_video_content("", torch.zeros((1, 1, 1, 3)), [0], fps=-1)
+        with self.assertRaisesRegex(ValueError, "不能为负数"):
+            media.build_video_content("", torch.zeros((1, 1, 1, 3)), [0], max_image_size=-1)
+        with self.assertRaisesRegex(ValueError, "至少需要一帧"):
+            media.build_video_content("", torch.zeros((1, 1, 1, 3)), [])
+        with self.assertRaisesRegex(ValueError, "图像张量"):
+            media.build_video_content("", np.zeros((1, 1, 1, 3)), [0])
+
+
 if __name__ == "__main__":
     unittest.main()

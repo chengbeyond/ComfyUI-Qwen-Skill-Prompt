@@ -1,4 +1,4 @@
-"""把 ComfyUI 的多路图像批次转换为本地模型的多图消息。"""
+"""把 ComfyUI 的多路图像批次与视频帧批次转换为本地模型的多图消息。"""
 
 import base64
 import io
@@ -9,6 +9,19 @@ from PIL import Image
 
 
 MAX_REFERENCE_IMAGES = 10
+
+
+def _png_data_url(pixels: np.ndarray, max_image_size: int = 0) -> str:
+    """把 [高, 宽, 通道] 的 0~1 浮点像素编码成 PNG 的 data URL。"""
+    pixels = (np.clip(pixels, 0.0, 1.0) * 255.0 + 0.5).astype(np.uint8)
+    if pixels.shape[-1] == 1:
+        pixels = pixels[..., 0]
+    image = Image.fromarray(pixels)
+    if max_image_size and max(image.size) > max_image_size:
+        image.thumbnail((max_image_size, max_image_size), Image.Resampling.LANCZOS)
+    buffer = io.BytesIO()
+    image.save(buffer, format="PNG")
+    return "data:image/png;base64," + base64.b64encode(buffer.getvalue()).decode("ascii")
 
 
 def flatten_images(images: dict | None) -> list[np.ndarray]:
@@ -51,16 +64,75 @@ def build_user_content(request: str, images: dict | None, roles: str, max_image_
     # 先给出生成目标，避免长 Skill 与多图之后的原始要求被当作成品复述。
     content = [{"type": "text", "text": request}]
     for index, pixels in enumerate(frames):
-        pixels = (np.clip(pixels, 0.0, 1.0) * 255.0 + 0.5).astype(np.uint8)
-        if pixels.shape[-1] == 1:
-            pixels = pixels[..., 0]
-        image = Image.fromarray(pixels)
-        if max_image_size and max(image.size) > max_image_size:
-            image.thumbnail((max_image_size, max_image_size), Image.Resampling.LANCZOS)
-        buffer = io.BytesIO()
-        image.save(buffer, format="PNG")
-        image_url = "data:image/png;base64," + base64.b64encode(buffer.getvalue()).decode("ascii")
         role = image_roles[index].strip() if index < len(image_roles) else ""
         content.append({"type": "text", "text": f"图片{index + 1}：{role or '参考图'}"})
-        content.append({"type": "image_url", "image_url": {"url": image_url}})
+        content.append({"type": "image_url", "image_url": {"url": _png_data_url(pixels, max_image_size)}})
+    return content
+
+
+def _batch_shape(frames) -> tuple[int, int, int, int]:
+    """校验视频帧批次的形状；只读 shape，不搬像素。"""
+    shape = getattr(frames, "shape", None)
+    if shape is None or len(tuple(shape)) != 4:
+        actual = tuple(shape) if shape is not None else type(frames).__name__
+        raise ValueError(f"视频帧输入的形状必须为 [批次, 高, 宽, 通道]；实际为 {actual}。")
+    batch, height, width, channels = (int(size) for size in shape)
+    if channels not in (1, 3, 4):
+        raise ValueError(f"视频帧通道数只支持 1、3、4；实际为 {channels}。")
+    if batch <= 0:
+        raise ValueError("视频帧批次为空，请检查视频加载节点是否真的解出了画面。")
+    if height <= 0 or width <= 0:
+        raise ValueError("视频帧的宽高必须大于零。")
+    return batch, height, width, channels
+
+
+def video_frame_count(frames) -> int:
+    return _batch_shape(frames)[0]
+
+
+def frame_indices(total: int, limit: int) -> list[int]:
+    """从 total 帧中挑出不超过 limit 帧的序号；超限时按时间均匀抽取并保留首尾帧。"""
+    if total <= 0:
+        raise ValueError("视频帧序列为空，请检查视频加载节点。")
+    if limit <= 0:
+        raise ValueError("最多送入帧数必须为正数。")
+    if total <= limit:
+        return list(range(total))
+    picks = np.linspace(0, total - 1, limit).round().astype(np.int64)
+    return [int(index) for index in np.unique(picks)]
+
+
+def build_video_content(request: str, frames, indices: list[int], fps: float = 0.0, max_image_size: int = 512,
+                        references: list[np.ndarray] | None = None, reference_roles: str = "") -> list[dict]:
+    if fps < 0:
+        raise ValueError("源视频帧率不能为负数；填写 0 表示不标注时间。")
+    if max_image_size < 0:
+        raise ValueError("单帧最大边长不能为负数；填写 0 可保持原图尺寸。")
+    _batch_shape(frames)
+    if not indices:
+        raise ValueError("至少需要一帧视频画面。")
+    # 先给出生成目标，再按「参考图定身份 → 视频帧定动作」的顺序喂图，模型才知道谁要替换谁。
+    content = [{"type": "text", "text": request}]
+    if references:
+        roles = reference_roles.splitlines()
+        content.append({"type": "text", "text": "【参考图】目标人物，视频里出现的人要换成它："})
+        for index, pixels in enumerate(references):
+            role = roles[index].strip() if index < len(roles) else ""
+            content.append({"type": "text", "text": f"参考图{index + 1}：{role or '参考图'}"})
+            content.append({"type": "image_url", "image_url": {"url": _png_data_url(pixels, max_image_size)}})
+    content.append({"type": "text", "text": "【视频帧】按时间顺序排列的原始画面，提供动作、表情、运镜与场景："})
+    for order, index in enumerate(indices, 1):
+        # 只搬运被选中的帧：整批 .cpu() 会把长视频的显存整段拷进内存
+        try:
+            pixels = frames[index].detach().cpu().numpy()
+        except (AttributeError, TypeError, ValueError, RuntimeError) as error:
+            raise ValueError("视频帧输入需要可转换为数组的图像张量。") from error
+        if not np.isfinite(pixels).all():
+            raise ValueError(f"视频帧 {index} 包含 NaN 或无穷大像素。")
+        if fps > 0:
+            label = f"视频帧 {order}/{len(indices)}：原视频约 {index / fps:.2f} 秒处"
+        else:
+            label = f"视频帧 {order}/{len(indices)}：原视频第 {index} 帧"
+        content.append({"type": "text", "text": label})
+        content.append({"type": "image_url", "image_url": {"url": _png_data_url(pixels, max_image_size)}})
     return content

@@ -9,7 +9,7 @@ import comfy.model_management as model_management
 import folder_paths
 from comfy_api.latest import io
 
-from .media import MAX_REFERENCE_IMAGES, build_user_content
+from .media import MAX_REFERENCE_IMAGES, build_user_content, build_video_content, flatten_images, frame_indices, video_frame_count
 from .runtime import LOGGER, LocalServer, ModelSettings, iter_gguf_files, resolve_executable, resolve_model
 from .skills import SkillSelection, discover_skills, load_skill, routing_selection, skill_fingerprint, skill_options
 
@@ -26,6 +26,16 @@ SYSTEM_PROMPT = (
     '只输出最终提示词，不输出思考过程、解释、开场白或Markdown代码围栏。'
     '不要复述用户的生成要求；将实际图片中观察到的可见细节与目标画面写入最终提示词。'
     '当用户没有指定目标模型时，使用自然语言描述主体、动作、环境、构图、光线与需要保留的特征。'
+)
+VIDEO_SYSTEM_PROMPT = (
+    '你是一位视频与人物替换的提示词编写助手。用户可能同时给出两类素材：'
+    '【参考图】是目标人物（身份、脸型、发型、服装、体型），视频里出现的人要换成 TA；'
+    '【视频帧】是按时间顺序排列的原始画面，只提供动作、表情、姿态、运镜与场景。'
+    '读图时用参考图锁定人物特征，用视频帧提取动作与镜头；不要把视频帧里原来那个人的长相写进结果，也不要让参考图里的人物姿态覆盖视频动作。'
+    '最终提示词先交代「把视频中的主体替换成参考图人物」，再按时间推进描述动作、表情与镜头运动，最后补充环境、光线与整体风格。'
+    '只描述实际出现的内容，不臆造未见的主体、台词或音效；帧间变化不确定时用"随后""逐渐"等保守表述。'
+    '只输出最终提示词，不输出思考过程、解释、开场白或 Markdown 代码围栏。'
+    '当用户没有指定目标模型时，使用自然语言描述主体、动作、环境、构图、光线、镜头运动与整体氛围。'
 )
 
 
@@ -44,6 +54,48 @@ def canonical_model_name(name: str) -> str:
         if legacy.is_file():
             return legacy.relative_to(MODEL_ROOT).as_posix()
     return name
+
+
+def validate_generation(max_tokens: int, temperature: float) -> None:
+    if max_tokens <= 0 or temperature < 0:
+        raise ValueError('最大生成长度必须为正数，温度不能为负数。')
+
+
+def run_skill_prompt(model, content, routing_payload, skill, system_prompt, language, max_tokens, seed, temperature, media_note):
+    """两个生成节点共用：Skill 路由 → 系统提示拼装 → 单次流式生成，结束后释放模型。"""
+    LOGGER.info('[Qwen提示词] 等待推理任务调度')
+    with INFERENCE_LOCK:
+        model_management.throw_exception_if_processing_interrupted()
+        LOGGER.info('[Qwen提示词] [2/5] 释放 ComfyUI 模型缓存，准备加载本地模型')
+        model_management.unload_all_models()
+        model_management.soft_empty_cache()
+        with LocalServer(model, model_management.throw_exception_if_processing_interrupted) as server:
+            LOGGER.info('[Qwen提示词] [3/5] 选择并读取 Skill 规则')
+            selected = 'none' if skill is None else skill.selected
+            routing_usage = {}
+            if selected == 'auto':
+                if skill.catalog:
+                    LOGGER.info('[Qwen提示词] 正在从 %d 个候选 Skill 中自动选择', len(skill.catalog))
+                    options = [{'skill': key, 'description': spec.description} for key, spec in skill.catalog.items()]
+                    router_messages = [
+                        {'role': 'system', 'content': '从候选 Skill 中选择最适合用户目标的一项；无匹配返回 none。只输出一个 JSON 对象，格式为 {"skill":"技能名或none"}，不要解释或执行技能。'},
+                        {'role': 'user', 'content': json.dumps({**routing_payload, 'skills': options}, ensure_ascii=False)},
+                    ]
+                    routed, routing_usage = server.chat(router_messages, 128, seed, 0.0, phase='Skill 自动选择')
+                    selected = routing_selection(routed, skill.catalog)
+                else:
+                    selected = 'none'
+            LOGGER.info('[Qwen提示词] 本次 Skill：%s', selected if selected != 'none' else '无')
+            system = system_prompt
+            if selected != 'none':
+                system += '\n\n以下是本次采用的 Skill：\n' + load_skill(skill.catalog[selected], skill.include_references)
+            if skill is not None and skill.instructions.strip():
+                system += '\n\n用户补充规则：\n' + skill.instructions
+            if language != '跟随用户':
+                system += f'\n\n最终提示词使用{language}。'
+            LOGGER.info('[Qwen提示词] [4/5] 开始完善提示词，%s', media_note)
+            text, usage = server.chat([{'role': 'system', 'content': system}, {'role': 'user', 'content': content}], max_tokens, seed, temperature, phase='完善提示词')
+    return text, selected, usage, routing_usage
 
 
 class QwenSkillModelLoader(io.ComfyNode):
@@ -141,40 +193,66 @@ class QwenSkillPromptGenerate(io.ComfyNode):
         LOGGER.info('[Qwen提示词] 参考图处理完成：%d 张，用时 %.1f 秒', image_count, time.monotonic() - started)
         if image_count and model.projector is None:
             raise ValueError('已连接参考图片，请在模型加载节点选择配套的 mmproj 视觉投影。')
-        if max_tokens <= 0 or temperature < 0:
-            raise ValueError('最大生成长度必须为正数，温度不能为负数。')
-        selected = 'none' if skill is None else skill.selected
-        routing_usage = {}
-        LOGGER.info('[Qwen提示词] 等待推理任务调度')
-        with INFERENCE_LOCK:
-            model_management.throw_exception_if_processing_interrupted()
-            LOGGER.info('[Qwen提示词] [2/5] 释放 ComfyUI 模型缓存，准备加载本地模型')
-            model_management.unload_all_models()
-            model_management.soft_empty_cache()
-            with LocalServer(model, model_management.throw_exception_if_processing_interrupted) as server:
-                LOGGER.info('[Qwen提示词] [3/5] 选择并读取 Skill 规则')
-                if selected == 'auto':
-                    if skill.catalog:
-                        LOGGER.info('[Qwen提示词] 正在从 %d 个候选 Skill 中自动选择', len(skill.catalog))
-                        options = [{'skill': key, 'description': spec.description} for key, spec in skill.catalog.items()]
-                        router_messages = [
-                            {'role': 'system', 'content': '从候选 Skill 中选择最适合用户目标的一项；无匹配返回 none。只输出一个 JSON 对象，格式为 {"skill":"技能名或none"}，不要解释或执行技能。'},
-                            {'role': 'user', 'content': json.dumps({'request': request, 'image_count': image_count, 'reference_roles': reference_roles, 'skills': options}, ensure_ascii=False)},
-                        ]
-                        routed, routing_usage = server.chat(router_messages, 128, seed, 0.0, phase='Skill 自动选择')
-                        selected = routing_selection(routed, skill.catalog)
-                    else:
-                        selected = 'none'
-                LOGGER.info('[Qwen提示词] 本次 Skill：%s', selected if selected != 'none' else '无')
-                system = SYSTEM_PROMPT
-                if selected != 'none':
-                    system += '\n\n以下是本次采用的 Skill：\n' + load_skill(skill.catalog[selected], skill.include_references)
-                if skill is not None and skill.instructions.strip():
-                    system += '\n\n用户补充规则：\n' + skill.instructions
-                if language != '跟随用户':
-                    system += f'\n\n最终提示词使用{language}。'
-                LOGGER.info('[Qwen提示词] [4/5] 开始完善提示词，参考图 %d 张', image_count)
-                text, usage = server.chat([{'role': 'system', 'content': system}, {'role': 'user', 'content': content}], max_tokens, seed, temperature, phase='完善提示词')
+        validate_generation(max_tokens, temperature)
+        text, selected, usage, routing_usage = run_skill_prompt(
+            model, content,
+            routing_payload={'request': request, 'image_count': image_count, 'reference_roles': reference_roles},
+            skill=skill, system_prompt=SYSTEM_PROMPT, language=language,
+            max_tokens=max_tokens, seed=seed, temperature=temperature,
+            media_note=f'参考图 {image_count} 张',
+        )
         LOGGER.info('[Qwen提示词] [5/5] 完成，输出 %d 个字符，模型已释放，总用时 %.1f 秒', len(text), time.monotonic() - started)
         info = json.dumps({'selected_skill': selected, 'reference_images': image_count, 'usage': usage, 'routing_usage': routing_usage, 'model_released': True}, ensure_ascii=False, indent=2)
+        return io.NodeOutput(text, info, ui={'text': [text], 'qwen_info': [info]})
+
+
+class QwenSkillVideoPromptGenerate(io.ComfyNode):
+    @classmethod
+    def define_schema(cls):
+        return io.Schema(
+            node_id='QwenSkillVideoPromptGenerate', display_name='Qwen Skill 视频提示词生成', category=CATEGORY,
+            description='读取视频帧与可选参考图，结合 Skill 与文字要求写出提示词；帧数超限时按时间均匀抽帧，执行后释放模型。',
+            is_output_node=True,
+            inputs=[
+                MODEL_TYPE.Input('model', display_name='Qwen 模型'),
+                io.Image.Input('frames', display_name='视频帧序列'),
+                # min=0 时节点固定带一个 image_0 可连，再多就点 + 加口
+                io.Autogrow.Input('references', optional=True, display_name='参考图片（最多10张）', template=io.Autogrow.TemplatePrefix(io.Image.Input('image'), prefix='image_', min=0, max=MAX_REFERENCE_IMAGES)),
+                io.String.Input('request', display_name='原始提示词／生成要求', multiline=True, dynamic_prompts=True, default='把视频里的人物替换成参考图中的人物，写一段可直接用于视频生成的提示词。'),
+                io.String.Input('reference_roles', display_name='参考图用途', multiline=True, default='人物身份\n服装', tooltip='每行对应一张参考图，顺序与实际图片一致。空行或缺少的行按普通参考图处理。'),
+                io.Float.Input('fps', display_name='源视频帧率', default=24.0, min=0.0, max=240.0, step=0.5, tooltip='只用来把帧序号换算成秒数；填 0 表示不标注时间。'),
+                io.Int.Input('max_frames', display_name='最多送入帧数', default=8, min=1, max=64, tooltip='超出时按时间均匀抽帧并保留首尾帧。帧越多越占上下文与显存。'),
+                io.Combo.Input('language', display_name='输出语言', options=['中文', '英文', '跟随用户'], default='中文'),
+                io.Int.Input('max_tokens', display_name='最大生成长度', default=2048, min=64, max=32768, step=64),
+                io.Int.Input('seed', display_name='种子', default=0, min=0, max=0xFFFFFFFFFFFFFFFF, control_after_generate=True),
+                io.Float.Input('temperature', display_name='温度', default=0.7, min=0.0, max=2.0, step=0.05, advanced=True),
+                io.Int.Input('max_image_size', display_name='单帧最长边', default=512, min=0, max=4096, step=64, advanced=True, tooltip='参考图与视频帧都按这个上限等比缩小，不拼图。0 保留原始大小；帧多时调小可省上下文。'),
+                SKILL_TYPE.Input('skill', display_name='Skill 规则', optional=True),
+            ],
+            outputs=[io.String.Output('prompt', display_name='提示词'), io.String.Output('info', display_name='执行信息')],
+        )
+
+    @classmethod
+    def execute(cls, model, frames, request, reference_roles, fps, max_frames, language, max_tokens, seed, temperature, max_image_size, references=None, skill=None):
+        started = time.monotonic()
+        LOGGER.info('[Qwen提示词] [1/5] 抽取视频帧并编码')
+        references = flatten_images(references)
+        total_frames = video_frame_count(frames)
+        indices = frame_indices(total_frames, max_frames)
+        content = build_video_content(request, frames, indices, fps, max_image_size, references, reference_roles)
+        LOGGER.info('[Qwen提示词] 素材处理完成：参考图 %d 张，视频帧 %d/%d 帧，用时 %.1f 秒',
+                    len(references), len(indices), total_frames, time.monotonic() - started)
+        if model.projector is None:
+            raise ValueError('视频帧识别需要视觉投影，请在模型加载节点选择配套的 mmproj 视觉投影。')
+        validate_generation(max_tokens, temperature)
+        text, selected, usage, routing_usage = run_skill_prompt(
+            model, content,
+            routing_payload={'request': request, 'reference_images': len(references), 'reference_roles': reference_roles,
+                             'frame_count': len(indices), 'total_frames': total_frames},
+            skill=skill, system_prompt=VIDEO_SYSTEM_PROMPT, language=language,
+            max_tokens=max_tokens, seed=seed, temperature=temperature,
+            media_note=f'参考图 {len(references)} 张、视频帧 {len(indices)} 张（原始 {total_frames} 帧）',
+        )
+        LOGGER.info('[Qwen提示词] [5/5] 完成，输出 %d 个字符，模型已释放，总用时 %.1f 秒', len(text), time.monotonic() - started)
+        info = json.dumps({'selected_skill': selected, 'reference_images': len(references), 'video_frames': len(indices), 'source_frames': total_frames, 'usage': usage, 'routing_usage': routing_usage, 'model_released': True}, ensure_ascii=False, indent=2)
         return io.NodeOutput(text, info, ui={'text': [text], 'qwen_info': [info]})

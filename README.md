@@ -1,25 +1,27 @@
 # ComfyUI-Qwen-Skill-Prompt
 
-> 在 ComfyUI 里用本地 GGUF 模型，把「文字要求 + SKILL.md 写作规则 + 最多 10 张参考图」整理成一段可直接投入工作流的成品提示词。
+> 在 ComfyUI 里用本地 GGUF 模型，把「文字要求 + SKILL.md 写作规则 + 最多 10 张参考图 / 一段视频帧序列」整理成一段可直接投入工作流的成品提示词。
 
 [![ComfyUI](https://img.shields.io/badge/ComfyUI-custom%20node-2f3640)](https://github.com/comfyanonymous/ComfyUI)
 [![llama.cpp](https://img.shields.io/badge/runtime-llama.cpp%20b12464-0b7285)](https://github.com/ggml-org/llama.cpp)
 [![Platform](https://img.shields.io/badge/platform-Windows%20x64%20%7C%20manual%20others-495057)](#兼容性与限制)
 [![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-三个节点构成一条完整链路：**选模型 → 选 Skill 规则 → 结合参考图生成提示词**。模型通过插件私有的 `llama-server` 进程运行，不新增任何 Python 依赖，不访问外部 API，每次执行结束后关闭进程、释放显存。
+四个节点构成一条完整链路：**选模型 → 选 Skill 规则 → 结合参考图或视频帧生成提示词**。模型通过插件私有的 `llama-server` 进程运行，不新增任何 Python 依赖，不访问外部 API，每次执行结束后关闭进程、释放显存。
 
 > **English**: This is a ComfyUI custom node set that runs a local GGUF vision-language model through a private `llama.cpp` server. It turns a plain-language request, optional `SKILL.md` writing rules and up to ten ordered reference images into a finished prompt string. No Python packages are added to ComfyUI, no external API is called, and the model process is released after every run. Node labels are currently Chinese only.
 
 ## 目录
 
-[特性](#特性) · [环境要求](#环境要求) · [安装](#安装) · [快速开始](#快速开始) · [节点说明](#节点说明) · [多图用法](#多图用法) · [Skill 使用](#skill-使用) · [运行机制](#运行机制) · [显存与性能](#显存与性能) · [日志与排错](#日志与排错) · [测试](#测试) · [目录结构](#目录结构) · [兼容性与限制](#兼容性与限制) · [致谢](#致谢) · [许可证](#许可证)
+[特性](#特性) · [环境要求](#环境要求) · [安装](#安装) · [快速开始](#快速开始) · [节点说明](#节点说明) · [多图用法](#多图用法) · [视频用法](#视频用法) · [Skill 使用](#skill-使用) · [运行机制](#运行机制) · [显存与性能](#显存与性能) · [日志与排错](#日志与排错) · [测试](#测试) · [目录结构](#目录结构) · [兼容性与限制](#兼容性与限制) · [致谢](#致谢) · [许可证](#许可证)
 
 ## 特性
 
 - **纯本地推理**：模型与运行时都在本机，请求只发往 `127.0.0.1` 上的私有 `llama-server`，随机端口 + 随机 API Key。
 - **零 Python 依赖变更**：运行时是独立的 llama.cpp 二进制，不升级、不替换 ComfyUI 的 Python 包。
 - **完整的多图链路**：动态图片输入口（最多 10 张），批次自动展开，按输入顺序编号，逐张声明用途（身份 / 服装 / 姿势 / 风格……）。
+- **视频也能读**：接任意视频加载节点的 `IMAGE` 帧序列，超过上限时按时间均匀抽帧并保留首尾，逐帧标注秒数，模型据此描述动作先后与镜头运动。
+- **视频人物替换**：同一个节点还能接最多 10 张参考图，消息里把「【参考图】目标人物」与「【视频帧】原始画面」分段标注，让模型用参考图锁身份、用视频帧只取动作与运镜。
 - **Skill 即规则**：读取 `SKILL.md` 作为写作规范，支持 `auto` 自动挑选技能、附带 `references/` 资料、文件变更自动失效缓存；不执行技能里的任何脚本。
 - **显存友好**：执行前卸载 ComfyUI 已缓存的模型，执行后 `terminate`/`kill` 模型进程；不会与图像模型长期抢显存。
 - **可观测**：中文阶段日志、模型加载等待心跳、输出字符心跳、服务端日志尾部随错误一起抛出。
@@ -208,6 +210,48 @@ ComfyUI/models/LLM/
 
 `selected_skill` 为本次实际使用的技能（`none` 表示未使用），`usage` 是生成请求的用量，`routing_usage` 只在 `auto` 模式有内容、其余情况为空对象，`model_released` 表示模型进程已关闭。
 
+### 4. Qwen Skill 视频提示词生成 · `QwenSkillVideoPromptGenerate`
+
+输出：`提示词`（`STRING`）、`执行信息`（`STRING`，JSON）。
+
+| 输入 | API 名 | 类型 | 默认 | 说明 |
+| --- | --- | --- | --- | --- |
+| Qwen 模型 | `model` | 输入口 | — | 接「Qwen 技能模型加载」，**必须选视觉投影** |
+| 视频帧序列 | `frames` | 图像输入口 | — | 接视频加载节点的 `IMAGE` 输出（批次即帧序） |
+| 参考图片 | `references.image_N` | 动态图片口 | 可选 | 目标人物 / 服装等参考图，最多 10 张（含批次展开） |
+| 原始提示词／生成要求 | `request` | 多行文本 | 见下 | 你的想法；支持转为输入口 |
+| 参考图用途 | `reference_roles` | 多行文本 | `人物身份` / `服装` | 每行对应一张实际参考图；行数不足按「参考图」处理 |
+| 源视频帧率 | `fps` | 浮点 | `24.0` | 0–240，只用来说明帧间隔；`0` 表示不标注时间 |
+| 最多送入帧数 | `max_frames` | 整数 | `8` | 1–64；超出时按时间均匀抽帧并保留首尾帧 |
+| 输出语言 | `language` | 下拉 | `中文` | `中文` / `英文` / `跟随用户` |
+| 最大生成长度 | `max_tokens` | 整数 | `2048` | 64–32768，步长 64 |
+| 种子 | `seed` | 整数 | `0` | 传入服务端时对 `0xFFFFFFFF` 取模 |
+| 温度 | `temperature` | 浮点 | `0.7` | 高级，0–2.0 |
+| 单帧最长边 | `max_image_size` | 整数 | `512` | 高级，参考图与视频帧都按此上限等比缩小；帧多时调小可省上下文 |
+| Skill 规则 | `skill` | 输入口 | 可选 | 接「Qwen 提示词 Skill 加载」；不接等同 `none` |
+
+`request` 默认值：
+
+```text
+把视频里的人物替换成参考图中的人物，写一段可直接用于视频生成的提示词。
+```
+
+参考图与视频帧在消息里是**分段标注**的，模型不会混淆：先「【参考图】目标人物」逐张声明用途，再「【视频帧】原始画面」按时间顺序逐帧给秒数。没有接参考图时只有视频段，等价于纯视频描述。
+
+`执行信息` 字段与多图节点一致，另加 `video_frames`（实际送入帧数）与 `source_frames`（原始总帧数）：
+
+```json
+{
+  "selected_skill": "video-shot-prompt",
+  "reference_images": 1,
+  "video_frames": 8,
+  "source_frames": 121,
+  "usage": { "prompt_tokens": 2431, "completion_tokens": 402, "total_tokens": 2833, "finish_reason": "stop" },
+  "routing_usage": {},
+  "model_released": true
+}
+```
+
 ## 多图用法
 
 - **顺序如何决定**：按输入口名称末尾数字排序（`image_0` → `image_1` → … → `image_10`），同一输入口内按批次顺序逐张展开；编号即「图片1、图片2……」。不会只取首张，也不会把多图拼成一张。
@@ -223,6 +267,30 @@ ComfyUI/models/LLM/
 - **尺寸与格式**：不同输入可以尺寸不同；默认把最长边缩到 `768`（LANCZOS 等比缩小），转 PNG 后以 base64 内联发送。通道支持 1 / 3 / 4，像素需为有限值（NaN / Inf 会报错）。
 - **纯文字**：不接任何图片，并把模型节点的视觉投影设为 `none`。
 - **接了图片但投影为 `none`**：执行时直接报错并提示补选 `mmproj`。
+
+## 视频用法
+
+视频不进插件，只进帧。插件不解码容器，任何能解出 `IMAGE` 帧批次的节点都能接：
+
+```text
+视频帧序列 ← VHS_LoadVideo / VideoLoader /（LoadVideo → GetVideoComponents）
+参考图片   ← LoadImage（可选；人物替换时填目标人物）
+```
+
+**典型用途：人物替换。** 视频帧提供动作、表情、运镜与场景，参考图提供要换上的人：
+
+1. `LoadImage` 载入目标人物图 → 接到「参考图片」口，`参考图用途` 写「人物身份」。
+2. `VHS_LoadVideo` 载入原视频 → `IMAGE` 接到「视频帧序列」。
+3. `Qwen 提示词 Skill 加载` 选你的替换 / 分镜技能 → 接 `skill`。
+4. 生成节点输出即为可直接投喂视频模型的提示词。
+
+- **帧序即时间序**：`IMAGE` 批次的第 0 张是视频第一帧，依次往后。加载节点里设置的截取范围、跳帧、缩放都会原样生效。
+- **抽帧**：批次超过「最多送入帧数」时按时间均匀取点，首尾帧一定保留，不会只取开头一段。默认 8 帧覆盖全片；镜头切换密集的片子调到 16–24 更稳。
+- **参考图与视频帧分开标注**：消息里先是「【参考图】目标人物」逐张说明用途，再是「【视频帧】原始画面」逐帧给秒数；系统提示明确要求用参考图锁身份、用视频帧只为取动作，避免沿用原人物的长相。
+- **时间标注**：填了「源视频帧率」后，每帧会写成「视频帧 3/8：原视频约 1.25 秒处」，模型据此描述先后与节奏；填 `0` 则只写帧号。
+  加载时若做了跳帧（如 `select_every_nth=2`），把帧率相应地除一下时间才准（24 → 12）。
+- **上下文预算**：每帧都要占 token。实测 Qwen2.5-VL 7B 单帧 384px 约 150 token（6 帧一次约 930 prompt token），每张参考图与同尺寸单帧相当。8 帧 + 512px 是保守起点；拉到 32 帧建议同时把「单帧最长边」降到 384–448，或把模型节点的上下文长度提到 32768。
+- **配合 Skill**：适合固定镜头语言、运镜术语或分镜格式的技能；Skill 的 `auto` 选择也能用，路由能看到参考图数、帧数与文字要求。
 
 ## Skill 使用
 
@@ -360,11 +428,12 @@ description: 多参考图的人物时尚融合提示词，适用于身份 / 服�
 .\python_embeded\python.exe -X utf8 -m unittest discover -s .\ComfyUI\custom_nodes\ComfyUI-Qwen-Skill-Prompt\tests -p "test_*.py" -v
 ```
 
-当前结果：共 **47 项，44 项通过、3 项跳过**（Windows 默认不允许创建文件符号链接，相关用例自动跳过；目录链接在 Windows 上自动退回 junction），覆盖：
+当前结果：共 **58 项，55 项通过、3 项跳过**（Windows 默认不允许创建文件符号链接，相关用例自动跳过；目录链接在 Windows 上自动退回 junction），覆盖：
 
 - 模型路径包含性与 `.gguf` 格式校验、链接目录 / 链接文件的列出与加载、链接成环去重、后端配置解析、`llama-server` 路径校验；
 - 流式响应拼装、`[DONE]` 前中断、错误事件、超时与进程清理、取消清理；
 - 图片批次顺序与编号、10 张边界、文本与图片混合、base64 往返；
+- 视频抽帧均匀性与首尾保留、时间标注、只编码选中帧、帧尺寸上限与形状校验、参考图先于视频帧的分段标注；
 - 技能发现优先级、YAML 描述、references 开关、越界与循环链接拒绝、缓存指纹。
 
 `tests/` 下另有两个**联网/带模型**的烟雾脚本，需要先按本机环境改参数：
@@ -376,10 +445,10 @@ description: 多参考图的人物时尚融合提示词，适用于身份 / 服�
 
 ```text
 ComfyUI-Qwen-Skill-Prompt/
-├─ __init__.py            # 扩展入口：注册三个节点、挂载 web 目录
+├─ __init__.py            # 扩展入口：注册四个节点、挂载 web 目录
 ├─ nodes.py               # 节点定义（V3 Schema）、执行流程、系统提示词
 ├─ runtime.py             # llama-server 生命周期、参数拼装、SSE 流式调用
-├─ media.py               # 图像批次拍平、等比缩放、PNG base64 编码
+├─ media.py               # 图像批次拍平、视频抽帧与时间标注、等比缩放、PNG base64 编码
 ├─ skills.py              # 技能发现、描述提取、references 读取、缓存指纹
 ├─ install_runtime.py     # Windows 运行时安装器（下载 + SHA-256 校验 + 解压）
 ├─ web/
@@ -399,6 +468,8 @@ ComfyUI-Qwen-Skill-Prompt/
 - 含 MTP 权重的模型可以正常加载，但本插件**未启用** MTP 推测解码加速。
 - 推理全局串行：多个生成任务会排队，不会并行占用显存。
 - 插件只产出**提示词字符串**，不采样图片、不做图像编辑。
+- 视频节点只消费 `IMAGE` 帧批次，**不解码视频容器、不读 `input/*.mp4`**；也不处理音轨。
+- 静态图片批次接进视频节点会被当成「只有一帧的视频」，属预期语义。
 - Skill 仅被当作文字规则读取，不执行其中的脚本，也不调用任何工具。
 - 节点界面文案目前只有中文。
 - 项目尚未发布正式版本；节点 ID 与输入名以本文件为准。
