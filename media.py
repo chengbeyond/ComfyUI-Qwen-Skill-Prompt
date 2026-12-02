@@ -102,6 +102,32 @@ def frame_indices(total: int, limit: int) -> list[int]:
     return [int(index) for index in np.unique(picks)]
 
 
+def frame_batches(total: int, limit: int):
+    """顺序覆盖全部输入帧，重叠一帧以保留批次之间的动作衔接。"""
+    if total <= 0 or limit <= 0:
+        raise ValueError("视频总帧数和单批帧数必须为正数。")
+    start = 0
+    while start < total:
+        end = min(start + limit, total)
+        yield range(start, end)
+        if end == total:
+            break
+        start = end - 1 if limit > 1 else end
+
+
+def build_reference_content(request: str, references: list[np.ndarray] | None, reference_roles: str,
+                            max_image_size: int) -> list[dict]:
+    content = [{"type": "text", "text": request}]
+    if references:
+        roles = reference_roles.splitlines()
+        content.append({"type": "text", "text": "【参考图】目标人物，视频里出现的人要换成它："})
+        for index, pixels in enumerate(references):
+            role = roles[index].strip() if index < len(roles) else ""
+            content.append({"type": "text", "text": f"参考图{index + 1}：{role or '参考图'}"})
+            content.append({"type": "image_url", "image_url": {"url": _png_data_url(pixels, max_image_size)}})
+    return content
+
+
 def build_video_content(request: str, frames, indices: list[int], fps: float = 0.0, max_image_size: int = 512,
                         references: list[np.ndarray] | None = None, reference_roles: str = "") -> list[dict]:
     if fps < 0:
@@ -112,14 +138,7 @@ def build_video_content(request: str, frames, indices: list[int], fps: float = 0
     if not indices:
         raise ValueError("至少需要一帧视频画面。")
     # 先给出生成目标，再按「参考图定身份 → 视频帧定动作」的顺序喂图，模型才知道谁要替换谁。
-    content = [{"type": "text", "text": request}]
-    if references:
-        roles = reference_roles.splitlines()
-        content.append({"type": "text", "text": "【参考图】目标人物，视频里出现的人要换成它："})
-        for index, pixels in enumerate(references):
-            role = roles[index].strip() if index < len(roles) else ""
-            content.append({"type": "text", "text": f"参考图{index + 1}：{role or '参考图'}"})
-            content.append({"type": "image_url", "image_url": {"url": _png_data_url(pixels, max_image_size)}})
+    content = build_reference_content(request, references, reference_roles, max_image_size)
     content.append({"type": "text", "text": "【视频帧】按时间顺序排列的原始画面，提供动作、表情、运镜与场景："})
     for order, index in enumerate(indices, 1):
         # 只搬运被选中的帧：整批 .cpu() 会把长视频的显存整段拷进内存

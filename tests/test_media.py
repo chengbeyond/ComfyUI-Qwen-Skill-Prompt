@@ -103,6 +103,24 @@ class MediaTests(unittest.TestCase):
 
 
 class VideoMediaTests(unittest.TestCase):
+    def test_frame_batches_cover_every_frame_and_keep_boundaries(self):
+        for total, limit in ((121, 8), (300, 64), (10, 2), (5, 8), (8, 8), (9, 8), (1, 1), (5, 1)):
+            with self.subTest(total=total, limit=limit):
+                batches = [list(batch) for batch in media.frame_batches(total, limit)]
+                self.assertEqual(sorted(set(index for batch in batches for index in batch)), list(range(total)))
+                self.assertTrue(all(0 < len(batch) <= limit for batch in batches))
+                self.assertEqual(batches[0][0], 0)
+                self.assertEqual(batches[-1][-1], total - 1)
+                for previous, current in zip(batches, batches[1:]):
+                    self.assertEqual(current[0], previous[-1] if limit > 1 else previous[-1] + 1)
+                if limit == 1:
+                    self.assertEqual(len(batches), total)
+
+    def test_frame_batches_reject_invalid_counts(self):
+        for total, limit in ((0, 8), (10, 0), (-1, 8), (10, -1)):
+            with self.subTest(total=total, limit=limit), self.assertRaisesRegex(ValueError, '必须为正数'):
+                list(media.frame_batches(total, limit))
+
     def test_frame_count_rejects_empty_and_bad_shapes(self):
         self.assertEqual(media.video_frame_count(torch.zeros((7, 4, 4, 3))), 7)
         cases = [

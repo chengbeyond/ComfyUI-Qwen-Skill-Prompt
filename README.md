@@ -222,13 +222,14 @@ ComfyUI/models/LLM/
 | 原始提示词／生成要求 | `request` | 多行文本 | 见下 | 你的想法；支持转为输入口 |
 | 参考图用途 | `reference_roles` | 多行文本 | `人物身份` / `服装` | 每行对应一张实际参考图；行数不足按「参考图」处理 |
 | 源视频帧率 | `fps` | 浮点 | `24.0` | 0–240，只用来说明帧间隔；`0` 表示不标注时间 |
-| 最多送入帧数 | `max_frames` | 整数 | `8` | 1–64；超出时按时间均匀抽帧并保留首尾帧 |
+| 单批／抽样帧数 | `max_frames` | 整数 | `8` | 1–64；全帧模式为每批上限，关闭全帧模式时为全片均匀抽样数量 |
 | 输出语言 | `language` | 下拉 | `中文` | `中文` / `英文` / `跟随用户` |
 | 最大生成长度 | `max_tokens` | 整数 | `2048` | 64–32768，步长 64 |
 | 种子 | `seed` | 整数 | `0` | 传入服务端时对 `0xFFFFFFFF` 取模 |
 | 温度 | `temperature` | 浮点 | `0.7` | 高级，0–2.0 |
 | 单帧最长边 | `max_image_size` | 整数 | `512` | 高级，参考图与视频帧都按此上限等比缩小；帧多时调小可省上下文 |
 | Skill 规则 | `skill` | 输入口 | 可选 | 接「Qwen 提示词 Skill 加载」；不接等同 `none` |
+| 全帧分段分析 | `full_video_analysis` | 布尔 | `true` | 逐批覆盖全部输入帧，再汇总生成；关闭可恢复旧均匀抽帧模式 |
 
 `request` 默认值：
 
@@ -236,17 +237,28 @@ ComfyUI/models/LLM/
 把视频里的人物替换成参考图中的人物，写一段可直接用于视频生成的提示词。
 ```
 
-参考图与视频帧在消息里是**分段标注**的，模型不会混淆：先「【参考图】目标人物」逐张声明用途，再「【视频帧】原始画面」按时间顺序逐帧给秒数。没有接参考图时只有视频段，等价于纯视频描述。
+参考图与视频素材分别标注，区分目标身份和原视频动作：直接生成时先声明参考图用途，再按时间顺序给出视频帧；全帧多批模式先观察视频，最终提供参考图和整段观察记录。没有接参考图时按视频素材描述。
 
-`执行信息` 字段与多图节点一致，另加 `video_frames`（实际送入帧数）与 `source_frames`（原始总帧数）：
+**默认全帧模式**：当输入超过单批上限，按连续帧分批观察，相邻批重叠一帧（单批为 1 时不重叠），再结合参考图和 Skill 生成最终提示词。各批共用一次模型加载；每次仅编码当前批次，参考图只在最终生成时送入。超过四份观察记录时，按四份一组逐层归并，最终综合所有时段。短片一批能容纳时直接生成。
+
+例如输入 121 帧、每批 8 帧，会用 18 批观察覆盖全部 121 帧，不受 64 张总帧数限制。关闭全帧分析后才会沿整段视频均匀抽取至多 8 帧，并非只取前 8 帧。
+
+全帧分析耗时随输入帧数增长；模型看到每帧不保证理解无遗漏，摘要归并仍会损失细节。单批过大或参考资料过长仍可能超出上下文，可减小单批帧数或单帧尺寸。它无法恢复上游加载器跳过或截断的帧；上游若抽帧，应把 `fps` 填为实际传入序列的有效帧率，否则秒数会失真。
+
+`执行信息` 另加 `video_frames`（实际分析的不同帧数，不重复计入重叠帧）、`source_frames`（上游传入总帧数）、`analysis_mode`（`full` / `sampled`）、`analysis_batches`（视觉批次数）、`summary_merges`（归并请求次数）、`analysis_usage`（观察与归并请求的累计 token 用量）和 `analysis_truncated`（摘要是否达到生成上限）。`usage` 仍仅指最终生成。摘要截断会记录警告。以下为 65 帧合成样本的真实执行信息，用量随模型与素材变化：
 
 ```json
 {
-  "selected_skill": "video-shot-prompt",
-  "reference_images": 1,
-  "video_frames": 8,
-  "source_frames": 121,
-  "usage": { "prompt_tokens": 2431, "completion_tokens": 402, "total_tokens": 2833, "finish_reason": "stop" },
+  "selected_skill": "none",
+  "reference_images": 0,
+  "video_frames": 65,
+  "source_frames": 65,
+  "analysis_mode": "full",
+  "analysis_batches": 10,
+  "summary_merges": 3,
+  "analysis_usage": { "prompt_tokens": 7565, "completion_tokens": 1304, "total_tokens": 8869 },
+  "analysis_truncated": false,
+  "usage": { "prompt_tokens": 863, "completion_tokens": 108, "total_tokens": 971, "finish_reason": "stop" },
   "routing_usage": {},
   "model_released": true
 }
