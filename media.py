@@ -2,6 +2,7 @@
 
 import base64
 import io
+import math
 import re
 
 import numpy as np
@@ -102,17 +103,25 @@ def frame_indices(total: int, limit: int) -> list[int]:
     return [int(index) for index in np.unique(picks)]
 
 
-def frame_batches(total: int, limit: int):
-    """顺序覆盖全部输入帧，重叠一帧以保留批次之间的动作衔接。"""
-    if total <= 0 or limit <= 0:
-        raise ValueError("视频总帧数和单批帧数必须为正数。")
-    start = 0
-    while start < total:
-        end = min(start + limit, total)
-        yield range(start, end)
-        if end == total:
-            break
-        start = end - 1 if limit > 1 else end
+def time_frame_indices(total: int, fps: float, interval_seconds: float) -> list[int]:
+    """按固定秒数取最近的可用帧，并补齐尾帧，避免漏掉视频结束画面。"""
+    if total <= 0:
+        raise ValueError("视频帧序列为空，请检查视频加载节点。")
+    if not math.isfinite(fps) or fps <= 0:
+        raise ValueError("按秒抽帧需要大于零的有效帧率，请填写实际传入帧序列的帧率。")
+    if not math.isfinite(interval_seconds) or interval_seconds <= 0:
+        raise ValueError("抽帧间隔必须为大于零的有限秒数；填写 0 可使用均匀抽帧。")
+    step = fps * interval_seconds
+    if step <= 1:
+        return list(range(total))
+    last = total - 1
+    if step >= last:
+        return [0, last] if last else [0]
+    # 根据绝对时刻换算，避免先取整步长造成非整数帧率的累计偏移。
+    indices = [int(math.floor(number * step + 0.5)) for number in range(math.floor(last / step) + 1)]
+    if indices[-1] != last:
+        indices.append(last)
+    return indices
 
 
 def build_reference_content(request: str, references: list[np.ndarray] | None, reference_roles: str,

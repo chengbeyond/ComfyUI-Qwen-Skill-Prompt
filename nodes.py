@@ -9,10 +9,9 @@ import comfy.model_management as model_management
 import folder_paths
 from comfy_api.latest import io
 
-from .media import MAX_REFERENCE_IMAGES, build_user_content, build_video_content, flatten_images, frame_indices, video_frame_count
+from .media import MAX_REFERENCE_IMAGES, build_user_content, build_video_content, flatten_images, frame_indices, time_frame_indices, video_frame_count
 from .runtime import LOGGER, LocalServer, ModelSettings, iter_gguf_files, resolve_executable, resolve_model
 from .skills import SkillSelection, discover_skills, load_skill, routing_selection, skill_fingerprint, skill_options
-from .video import analyze_video
 
 
 MODEL_ROOT = Path(folder_paths.models_dir) / 'LLM'
@@ -62,8 +61,8 @@ def validate_generation(max_tokens: int, temperature: float) -> None:
         raise ValueError('最大生成长度必须为正数，温度不能为负数。')
 
 
-def run_skill_prompt(model, content, routing_payload, skill, system_prompt, language, max_tokens, seed, temperature, media_note, prepare_content=None):
-    """复用一次模型加载完成路由、可选视频观察和最终生成，结束后释放模型。"""
+def run_skill_prompt(model, content, routing_payload, skill, system_prompt, language, max_tokens, seed, temperature, media_note):
+    """复用一次模型加载完成路由和最终生成，结束后释放模型。"""
     LOGGER.info('[Qwen提示词] 等待推理任务调度')
     with INFERENCE_LOCK:
         model_management.throw_exception_if_processing_interrupted()
@@ -94,8 +93,6 @@ def run_skill_prompt(model, content, routing_payload, skill, system_prompt, lang
                 system += '\n\n用户补充规则：\n' + skill.instructions
             if language != '跟随用户':
                 system += f'\n\n最终提示词使用{language}。'
-            if prepare_content is not None:
-                content = prepare_content(server)
             LOGGER.info('[Qwen提示词] [4/5] 开始完善提示词，%s', media_note)
             text, usage = server.chat([{'role': 'system', 'content': system}, {'role': 'user', 'content': content}], max_tokens, seed, temperature, phase='完善提示词')
     return text, selected, usage, routing_usage
@@ -214,7 +211,7 @@ class QwenSkillVideoPromptGenerate(io.ComfyNode):
     def define_schema(cls):
         return io.Schema(
             node_id='QwenSkillVideoPromptGenerate', display_name='Qwen Skill 视频提示词生成', category=CATEGORY,
-            description='默认分段读取全部输入视频帧，再结合参考图、Skill 与文字要求生成提示词；关闭全帧分析则沿全片均匀抽帧。执行后释放模型。',
+            description='沿整段视频均匀抽帧，或按指定秒数间隔截取画面；结合参考图与Skill直接生成提示词，执行后释放模型。',
             is_output_node=True,
             inputs=[
                 MODEL_TYPE.Input('model', display_name='Qwen 模型'),
@@ -223,52 +220,57 @@ class QwenSkillVideoPromptGenerate(io.ComfyNode):
                 io.Autogrow.Input('references', optional=True, display_name='参考图片（最多10张）', template=io.Autogrow.TemplatePrefix(io.Image.Input('image'), prefix='image_', min=0, max=MAX_REFERENCE_IMAGES)),
                 io.String.Input('request', display_name='原始提示词／生成要求', multiline=True, dynamic_prompts=True, default='把视频里的人物替换成参考图中的人物，写一段可直接用于视频生成的提示词。'),
                 io.String.Input('reference_roles', display_name='参考图用途', multiline=True, default='人物身份\n服装', tooltip='每行对应一张参考图，顺序与实际图片一致。空行或缺少的行按普通参考图处理。'),
-                io.Float.Input('fps', display_name='源视频帧率', default=24.0, min=0.0, max=240.0, step=0.5, tooltip='只用来把帧序号换算成秒数；填 0 表示不标注时间。'),
-                io.Int.Input('max_frames', display_name='单批／抽样帧数', default=8, min=1, max=64, tooltip='全帧模式：每批最多读取的帧数，总帧数不限于64，相邻批次重叠一帧。关闭全帧分析：沿全片均匀抽取至多此数量。'),
+                io.Float.Input('fps', display_name='源视频帧率', default=24.0, min=0.0, max=240.0, step=0.5, tooltip='填写实际传入序列的有效帧率，用于按秒抽帧和时间标签。0仅适用于未启用按秒抽帧时。'),
+                io.Int.Input('max_frames', display_name='均匀抽样帧数', default=8, min=1, max=64, tooltip='抽帧间隔为0时，沿整段视频均匀选取至多此数量的画面。按秒抽帧不受此数值限制。'),
                 io.Combo.Input('language', display_name='输出语言', options=['中文', '英文', '跟随用户'], default='中文'),
                 io.Int.Input('max_tokens', display_name='最大生成长度', default=2048, min=64, max=32768, step=64),
                 io.Int.Input('seed', display_name='种子', default=0, min=0, max=0xFFFFFFFFFFFFFFFF, control_after_generate=True),
                 io.Float.Input('temperature', display_name='温度', default=0.7, min=0.0, max=2.0, step=0.05, advanced=True),
                 io.Int.Input('max_image_size', display_name='单帧最长边', default=512, min=0, max=4096, step=64, advanced=True, tooltip='参考图与视频帧都按这个上限等比缩小，不拼图。0 保留原始大小；帧多时调小可省上下文。'),
                 SKILL_TYPE.Input('skill', display_name='Skill 规则', optional=True),
-                io.Boolean.Input('full_video_analysis', display_name='全帧分段分析', default=True, optional=True, tooltip='逐批覆盖上游传入的全部帧，再汇总整段视频；耗时随帧数增加。关闭可恢复均匀抽帧。不能恢复上游已跳过的帧。'),
+                io.Float.Input('frame_interval_seconds', display_name='抽帧间隔（秒，0为均匀抽帧）', default=0.0, min=0.0, max=3600.0, step=0.1, optional=True, tooltip='0按均匀抽样帧数选图；1表示每隔1秒取一张，2表示每隔2秒取一张，额外保留首尾。截图直接联合分析；视频很长时应增大间隔以控制上下文。'),
             ],
             outputs=[io.String.Output('prompt', display_name='提示词'), io.String.Output('info', display_name='执行信息')],
         )
 
     @classmethod
-    def execute(cls, model, frames, request, reference_roles, fps, max_frames, language, max_tokens, seed, temperature, max_image_size, references=None, skill=None, full_video_analysis=True):
+    def execute(cls, model, frames, request, reference_roles, fps, max_frames, language, max_tokens, seed, temperature, max_image_size, references=None, skill=None, frame_interval_seconds=0.0):
         started = time.monotonic()
         LOGGER.info('[Qwen提示词] [1/5] 准备视频帧')
         if model.projector is None:
             raise ValueError('视频帧识别需要视觉投影，请在模型加载节点选择配套的 mmproj 视觉投影。')
         validate_generation(max_tokens, temperature)
-        if max_frames <= 0 or fps < 0 or max_image_size < 0:
-            raise ValueError('单批／抽样帧数必须为正数，帧率和单帧最长边不能为负数。')
+        if (frame_interval_seconds == 0 and max_frames <= 0) or fps < 0 or max_image_size < 0:
+            raise ValueError('均匀抽样帧数必须为正数，帧率和单帧最长边不能为负数。')
         references = flatten_images(references)
         total_frames = video_frame_count(frames)
-        video_frames = total_frames if full_video_analysis else min(total_frames, max_frames)
-        analysis_info = {'analysis_mode': 'full' if full_video_analysis else 'sampled', 'analysis_batches': 1,
-                         'summary_merges': 0, 'analysis_usage': {}, 'analysis_truncated': False}
-        content = None
-        prepare_content = None
-        if full_video_analysis and total_frames > max_frames:
-            def prepare_content(server):
-                prepared, details = analyze_video(server, frames, request, fps, max_frames, max_image_size,
-                                                  references, reference_roles, seed)
-                analysis_info.update(details)
-                return prepared
+        analysis_info = {'analysis_mode': 'sampled'}
+        if frame_interval_seconds != 0:
+            indices = time_frame_indices(total_frames, fps, frame_interval_seconds)
+            analysis_info.update(analysis_mode='interval', frame_interval_seconds=frame_interval_seconds)
         else:
             indices = frame_indices(total_frames, max_frames)
-            content = build_video_content(request, frames, indices, fps, max_image_size, references, reference_roles)
+        video_frames = len(indices)
+        analysis_info['selected_frame_indices'] = indices
+        content = build_video_content(request, frames, indices, fps, max_image_size, references, reference_roles)
+        system_prompt = VIDEO_SYSTEM_PROMPT
+        if frame_interval_seconds != 0:
+            sampling_note = (
+                f'本次是每隔 {frame_interval_seconds:g} 秒取得的离散截图，另补尾帧，未提供截图之间的连续画面。'
+                '截图只能证明对应时刻的可见状态；不能据此推断平滑过渡、渐变、形状变形或其他未见的中间动作。'
+                '中间过程不明时用“起初画面为……随后画面显示……”描述先后状态，不补写变化过程。'
+            )
+            content.insert(1, {'type': 'text', 'text': '【间隔截图说明】' + sampling_note})
+            system_prompt += '\n\n' + sampling_note
+            LOGGER.info('[Qwen提示词] 按秒抽帧：每隔 %.3f 秒，选中 %d/%d 帧（保留首尾），直接联合分析',
+                        frame_interval_seconds, video_frames, total_frames)
         text, selected, usage, routing_usage = run_skill_prompt(
             model, content,
             routing_payload={'request': request, 'reference_images': len(references), 'reference_roles': reference_roles,
                              'frame_count': video_frames, 'total_frames': total_frames},
-            skill=skill, system_prompt=VIDEO_SYSTEM_PROMPT, language=language,
+            skill=skill, system_prompt=system_prompt, language=language,
             max_tokens=max_tokens, seed=seed, temperature=temperature,
             media_note=f'参考图 {len(references)} 张、视频帧 {video_frames} 张（输入 {total_frames} 帧）',
-            prepare_content=prepare_content,
         )
         LOGGER.info('[Qwen提示词] [5/5] 完成，输出 %d 个字符，模型已释放，总用时 %.1f 秒', len(text), time.monotonic() - started)
         info = json.dumps({'selected_skill': selected, 'reference_images': len(references), 'video_frames': video_frames, 'source_frames': total_frames, 'usage': usage, 'routing_usage': routing_usage, 'model_released': True, **analysis_info}, ensure_ascii=False, indent=2)

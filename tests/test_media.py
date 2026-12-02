@@ -103,23 +103,35 @@ class MediaTests(unittest.TestCase):
 
 
 class VideoMediaTests(unittest.TestCase):
-    def test_frame_batches_cover_every_frame_and_keep_boundaries(self):
-        for total, limit in ((121, 8), (300, 64), (10, 2), (5, 8), (8, 8), (9, 8), (1, 1), (5, 1)):
-            with self.subTest(total=total, limit=limit):
-                batches = [list(batch) for batch in media.frame_batches(total, limit)]
-                self.assertEqual(sorted(set(index for batch in batches for index in batch)), list(range(total)))
-                self.assertTrue(all(0 < len(batch) <= limit for batch in batches))
-                self.assertEqual(batches[0][0], 0)
-                self.assertEqual(batches[-1][-1], total - 1)
-                for previous, current in zip(batches, batches[1:]):
-                    self.assertEqual(current[0], previous[-1] if limit > 1 else previous[-1] + 1)
-                if limit == 1:
-                    self.assertEqual(len(batches), total)
+    def test_time_sampling_ten_seconds_at_one_and_two_second_intervals(self):
+        self.assertEqual(media.time_frame_indices(300, 30, 1), list(range(0, 300, 30)) + [299])
+        self.assertEqual(media.time_frame_indices(300, 30, 2), list(range(0, 300, 60)) + [299])
 
-    def test_frame_batches_reject_invalid_counts(self):
-        for total, limit in ((0, 8), (10, 0), (-1, 8), (10, -1)):
-            with self.subTest(total=total, limit=limit), self.assertRaisesRegex(ValueError, '必须为正数'):
-                list(media.frame_batches(total, limit))
+    def test_time_sampling_uses_absolute_timestamps_for_fractional_fps(self):
+        indices = media.time_frame_indices(2400, 23.976, 1)
+        self.assertEqual(indices[50], 1199)
+        self.assertEqual(indices[-1], 2399)
+        self.assertEqual(indices, sorted(set(indices)))
+        for second, index in enumerate(indices[:-1]):
+            self.assertLessEqual(abs(index - second * 23.976), 0.5)
+
+    def test_time_sampling_preserves_endpoints_without_duplicate_frames(self):
+        cases = [(1, 24, 1, [0]), (2, 24, 2, [0, 1]), (61, 30, 1, [0, 30, 60]),
+                 (10, 30, 100, [0, 9]), (5, 30, 0.01, list(range(5))),
+                 (5, 2, 0.5, list(range(5)))]
+        for total, fps, interval, expected in cases:
+            with self.subTest(total=total, fps=fps, interval=interval):
+                self.assertEqual(media.time_frame_indices(total, fps, interval), expected)
+
+    def test_time_sampling_rejects_invalid_fps_and_intervals(self):
+        for fps in (0, -1, float('nan'), float('inf')):
+            with self.subTest(fps=fps), self.assertRaisesRegex(ValueError, '有效帧率'):
+                media.time_frame_indices(300, fps, 1)
+        for interval in (0, -1, float('nan'), float('inf')):
+            with self.subTest(interval=interval), self.assertRaisesRegex(ValueError, '抽帧间隔'):
+                media.time_frame_indices(300, 30, interval)
+        with self.assertRaisesRegex(ValueError, '为空'):
+            media.time_frame_indices(0, 30, 1)
 
     def test_frame_count_rejects_empty_and_bad_shapes(self):
         self.assertEqual(media.video_frame_count(torch.zeros((7, 4, 4, 3))), 7)

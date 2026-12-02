@@ -18,6 +18,20 @@ app.registerExtension({
             };
             return;
         }
+        if (nodeData.name === 'QwenSkillVideoPromptGenerate') {
+            const configure = nodeType.prototype.configure;
+            nodeType.prototype.configure = function (info, ...args) {
+                const index = this.widgets?.findIndex(widget => widget.name === 'frame_interval_seconds') ?? -1;
+                if (index >= 0 && Array.isArray(info.widgets_values) && typeof info.widgets_values[index] === 'boolean') {
+                    // 旧工作流在秒数间隔前保存了全帧开关，删除后需避免位置错位。
+                    const values = [...info.widgets_values];
+                    values.splice(index, 1);
+                    if (typeof values[index] !== 'number') values[index] = 0;
+                    info = { ...info, widgets_values: values };
+                }
+                return configure.call(this, info, ...args);
+            };
+        }
         if (!['QwenSkillPromptGenerate', 'QwenSkillVideoPromptGenerate'].includes(nodeData.name)) return;
         const onExecuted = nodeType.prototype.onExecuted;
         nodeType.prototype.onExecuted = function (message) {
