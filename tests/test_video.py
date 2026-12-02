@@ -8,6 +8,10 @@ import unittest
 from unittest.mock import Mock, patch
 
 import torch
+from PIL import Image
+
+# 在安装Comfy测试桩前注册PNG，避免独立运行时延迟导入受到桩模块影响。
+Image.preinit()
 
 
 PACKAGE = 'qwen_skill_video_test'
@@ -163,6 +167,61 @@ class VideoNodeTests(unittest.TestCase):
         self.assertEqual(messages[0]['content'], self.nodes.VIDEO_SYSTEM_PROMPT + '\n\n最终提示词使用中文。')
         self.assertEqual(messages[1]['content'][0]['text'], '按时间描述动作')
         self.assertFalse(any('【本次实际任务与交付】' in block.get('text', '') for block in messages[1]['content']))
+
+    def test_character_replacement_isolates_reference_images_in_both_modes(self):
+        name = self.nodes.CHARACTER_REPLACEMENT_SKILL
+        skill = self.nodes.SkillSelection(name, {name: object()}, False, '')
+        for interval in (0, 1):
+            with self.subTest(interval=interval):
+                self.server.chat.reset_mock()
+                with patch.object(self.nodes, 'load_skill', return_value='使用参考图定义目标主体'), \
+                     patch.object(self.nodes, 'build_video_content', side_effect=AssertionError('不应编码原演员视频帧')):
+                    _, info = self.execute(33, fps=16, frame_interval_seconds=interval, skill=skill,
+                                           references={'image_0': torch.ones((1, 1, 1, 3)),
+                                                       'image_1': torch.full((1, 1, 1, 3), 0.5)},
+                                           reference_roles='人物身份\n服装')
+                self.server.chat.assert_called_once()
+                messages = self.server.chat.call_args.args[0]
+                content = messages[1]['content']
+                labels = [block.get('text', '') for block in content]
+                self.assertEqual(sum(block['type'] == 'image_url' for block in content), 2)
+                self.assertIn('参考图1：人物身份', labels)
+                self.assertIn('参考图2：服装', labels)
+                self.assertFalse(any('视频帧' in text or '【间隔截图说明】' in text for text in labels))
+                self.assertIn('没有提供原视频画面或音轨', messages[0]['content'])
+                self.assertEqual((info['analysis_mode'], info['video_frames'], info['source_frames']),
+                                 ('reference_only_edit', 0, 33))
+                self.assertEqual(info['selected_frame_indices'], [])
+                self.assertEqual(info['video_frame_policy'], 'retained_by_h3')
+
+    def test_auto_character_replacement_drops_video_pixels_after_routing(self):
+        name = self.nodes.CHARACTER_REPLACEMENT_SKILL
+        skill = self.nodes.SkillSelection('auto', {name: types.SimpleNamespace(description='人物替换')}, False, '')
+        self.server.chat.side_effect = [(json.dumps({'skill': name}), {}), ('替换提示词', {'finish_reason': 'stop'})]
+        with patch.object(self.nodes, 'load_skill', return_value='使用参考图定义目标主体'):
+            _, info = self.execute(3, skill=skill, references={'image_0': torch.ones((1, 1, 1, 3))})
+        self.assertEqual(self.server.chat.call_count, 2)
+        final_content = self.server.chat.call_args.args[0][1]['content']
+        self.assertEqual(sum(block['type'] == 'image_url' for block in final_content), 1)
+        self.assertEqual((info['selected_skill'], info['analysis_mode']), (name, 'reference_only_edit'))
+
+    def test_character_replacement_without_reference_keeps_video_path(self):
+        name = self.nodes.CHARACTER_REPLACEMENT_SKILL
+        skill = self.nodes.SkillSelection(name, {name: object()}, False, '')
+        with patch.object(self.nodes, 'load_skill', return_value='没有参考图不虚构目标身份'):
+            _, info = self.execute(3, skill=skill)
+        content = self.server.chat.call_args.args[0][1]['content']
+        self.assertEqual(sum(block['type'] == 'image_url' for block in content), 3)
+        self.assertEqual((info['analysis_mode'], info['video_frames']), ('sampled', 3))
+
+    def test_auto_other_skill_keeps_video_frames(self):
+        skill = self.nodes.SkillSelection('auto', {'other': types.SimpleNamespace(description='其他任务')}, False, '')
+        self.server.chat.side_effect = [('{"skill":"other"}', {}), ('视频分析', {'finish_reason': 'stop'})]
+        with patch.object(self.nodes, 'load_skill', return_value='描述视频'):
+            _, info = self.execute(3, skill=skill, references={'image_0': torch.ones((1, 1, 1, 3))})
+        content = self.server.chat.call_args.args[0][1]['content']
+        self.assertEqual(sum(block['type'] == 'image_url' for block in content), 4)
+        self.assertEqual((info['selected_skill'], info['analysis_mode']), ('other', 'sampled'))
 
 
 if __name__ == '__main__':

@@ -9,7 +9,7 @@ import comfy.model_management as model_management
 import folder_paths
 from comfy_api.latest import io
 
-from .media import MAX_REFERENCE_IMAGES, build_user_content, build_video_content, flatten_images, frame_indices, time_frame_indices, video_frame_count
+from .media import MAX_REFERENCE_IMAGES, build_reference_content, build_user_content, build_video_content, flatten_images, frame_indices, time_frame_indices, video_frame_count
 from .runtime import LOGGER, LocalServer, ModelSettings, iter_gguf_files, resolve_executable, resolve_model
 from .skills import SkillSelection, discover_skills, load_skill, routing_selection, skill_fingerprint, skill_options
 
@@ -46,6 +46,15 @@ VIDEO_REFERENCE_PROMPT = (
     '抽取的截图不等于独立镜头；只有可见证据表明切镜时才拆分镜头，连续画面不能按截图数量编造剪辑。'
     '本节点未接收音轨，不能声称听到了对白、笑声或音乐；用户没有要求设计声音时，不照搬Skill示例补写音效与配乐。'
 )
+CHARACTER_REPLACEMENT_SKILL = 'h3-character-replacement'
+CHARACTER_REPLACEMENT_SYSTEM_PROMPT = (
+    '你是MiniMax H3人物替换提示词助手。本次只向你提供目标参考图，没有提供原视频画面或音轨。'
+    '参考图N对应<Picture N>，严格按逐图用途提取目标身份、发型和可见服装；看不清的部位由参考图约束，不猜测。'
+    '下游H3会直接接收待编辑视频<Video 1>，所以这里只编写人物外貌替换差异，'
+    '目标人物在原视频的位置逐帧沿用原动作、表情、视线、手部位置、物体交互、场景、构图和剪辑。'
+    '没有观察过原视频，不编造它的场景、演员外貌、配饰或动作时序，不把图片背景或姿势当成视频内容。'
+    '按用户要求和Skill结构直接输出最终提示词，不输出解释、思考过程或代码围栏。'
+)
 
 
 def model_names(projector: bool) -> list[str]:
@@ -70,7 +79,7 @@ def validate_generation(max_tokens: int, temperature: float) -> None:
         raise ValueError('最大生成长度必须为正数，温度不能为负数。')
 
 
-def run_skill_prompt(model, content, routing_payload, skill, system_prompt, language, max_tokens, seed, temperature, media_note):
+def run_skill_prompt(model, content, routing_payload, skill, system_prompt, language, max_tokens, seed, temperature, media_note, replacement_content=None):
     """复用一次模型加载完成路由和最终生成，结束后释放模型。"""
     LOGGER.info('[Qwen提示词] 等待推理任务调度')
     with INFERENCE_LOCK:
@@ -95,6 +104,11 @@ def run_skill_prompt(model, content, routing_payload, skill, system_prompt, lang
                 else:
                     selected = 'none'
             LOGGER.info('[Qwen提示词] 本次 Skill：%s', selected if selected != 'none' else '无')
+            if selected == CHARACTER_REPLACEMENT_SKILL and replacement_content is not None:
+                # 原视频已由H3直接参考，隔离原演员像素，避免重复帧污染目标身份。
+                content = replacement_content
+                system_prompt = CHARACTER_REPLACEMENT_SYSTEM_PROMPT
+                media_note = f'参考图 {routing_payload["reference_images"]} 张；原视频由下游H3保留，不送入本次识别'
             system = system_prompt
             if selected != 'none':
                 # Skill中的模板和示例属于参考资料，不应与任务约束共享系统指令权限。
@@ -272,7 +286,13 @@ class QwenSkillVideoPromptGenerate(io.ComfyNode):
             indices = frame_indices(total_frames, max_frames)
         video_frames = len(indices)
         analysis_info['selected_frame_indices'] = indices
-        content = build_video_content(request, frames, indices, fps, max_image_size, references, reference_roles)
+        replacement_content = None
+        if references and skill is not None and skill.selected in (CHARACTER_REPLACEMENT_SKILL, 'auto'):
+            replacement_content = build_reference_content(request, references, reference_roles, max_image_size)
+        if replacement_content is not None and skill.selected == CHARACTER_REPLACEMENT_SKILL:
+            content = list(replacement_content)
+        else:
+            content = build_video_content(request, frames, indices, fps, max_image_size, references, reference_roles)
         system_prompt = VIDEO_SYSTEM_PROMPT
         if references:
             system_prompt += '\n\n' + VIDEO_REFERENCE_PROMPT
@@ -293,7 +313,12 @@ class QwenSkillVideoPromptGenerate(io.ComfyNode):
             skill=skill, system_prompt=system_prompt, language=language,
             max_tokens=max_tokens, seed=seed, temperature=temperature,
             media_note=f'参考图 {len(references)} 张、视频帧 {video_frames} 张（输入 {total_frames} 帧）',
+            replacement_content=replacement_content,
         )
+        if selected == CHARACTER_REPLACEMENT_SKILL and replacement_content is not None:
+            video_frames = 0
+            analysis_info = {'analysis_mode': 'reference_only_edit', 'selected_frame_indices': [],
+                             'video_frame_policy': 'retained_by_h3'}
         LOGGER.info('[Qwen提示词] [5/5] 完成，输出 %d 个字符，模型已释放，总用时 %.1f 秒', len(text), time.monotonic() - started)
         info = json.dumps({'selected_skill': selected, 'reference_images': len(references), 'video_frames': video_frames, 'source_frames': total_frames, 'usage': usage, 'routing_usage': routing_usage, 'model_released': True, **analysis_info}, ensure_ascii=False, indent=2)
         return io.NodeOutput(text, info, ui={'text': [text], 'qwen_info': [info]})
