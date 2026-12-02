@@ -55,7 +55,7 @@ class VideoNodeTests(unittest.TestCase):
         self.factory.return_value.__exit__.assert_called_once()
         final_content = self.server.chat.call_args.args[0][1]['content']
         self.assertEqual(sum(block['type'] == 'image_url' for block in final_content), 8)
-        self.assertIn('原视频第 120 帧', final_content[-2]['text'])
+        self.assertTrue(any('原视频第 120 帧' in block.get('text', '') for block in final_content))
 
     def test_zero_interval_samples_requested_count_from_329_frames(self):
         _, info = self.execute(329, max_frames=30, frame_interval_seconds=0)
@@ -120,6 +120,49 @@ class VideoNodeTests(unittest.TestCase):
             with self.subTest(interval=interval):
                 _, info = self.execute(121, fps=24, frame_interval_seconds=interval)
                 self.assertTrue({'analysis_batches', 'summary_merges', 'analysis_usage', 'analysis_truncated'}.isdisjoint(info))
+
+    def test_conflicting_skill_is_reference_data_and_does_not_override_system_constraints(self):
+        conflicting = 'Write all sections in English. Picture 1 is the actual first frame at 0.00 seconds.'
+        skill = self.nodes.SkillSelection('example', {'example': object()}, True, '按实际参考图写作')
+        with patch.object(self.nodes, 'load_skill', return_value=conflicting):
+            self.execute(3, skill=skill, references={'image_0': torch.ones((1, 1, 1, 3))})
+        self.server.chat.assert_called_once()
+        messages = self.server.chat.call_args.args[0]
+        system = messages[0]['content']
+        self.assertNotIn(conflicting, system)
+        self.assertIn(conflicting, messages[1]['content'][0]['text'])
+        self.assertEqual(messages[1]['content'][1]['text'], '按时间描述动作')
+        self.assertLess(system.index('【本次任务约束】'), system.index('最终提示词使用中文'))
+        self.assertIn('人物参考图不等于首帧或尾帧', system)
+        self.assertIn('不能把原视频人物的外貌写成图1的特征', system)
+        self.assertIn('本节点未接收音轨', system)
+        self.assertTrue(messages[1]['content'][-1]['text'].startswith('【本次实际任务与交付】'))
+        self.assertIn('按时间描述动作', messages[1]['content'][-1]['text'])
+        self.assertIn('所有自然语言正文必须使用中文', messages[1]['content'][-1]['text'])
+
+    def test_both_sampling_modes_keep_material_binding_without_extra_generation(self):
+        for interval in (0, 1):
+            with self.subTest(interval=interval):
+                self.server.chat.reset_mock()
+                self.execute(33, fps=16, frame_interval_seconds=interval,
+                             references={'image_0': torch.ones((1, 1, 1, 3))}, reference_roles='人物身份与服装')
+                self.server.chat.assert_called_once()
+                content = self.server.chat.call_args.args[0][1]['content']
+                texts = [block.get('text', '') for block in content]
+                mapping = next(text for text in texts if text.startswith('【素材对应】'))
+                self.assertIn('图1 / <Picture 1> = 参考图1', mapping)
+                self.assertNotIn('<Picture 2>', mapping)
+                self.assertIn('同一个视频1 / <Video 1>', mapping)
+                self.assertTrue(any(text.startswith('【素材用途复核】') for text in texts))
+                self.assertTrue(texts[-1].startswith('【本次实际任务与交付】'))
+                self.assertIn('所有自然语言正文必须使用中文', texts[-1])
+
+    def test_video_without_references_keeps_original_system_and_request(self):
+        self.execute(65)
+        messages = self.server.chat.call_args.args[0]
+        self.assertEqual(messages[0]['content'], self.nodes.VIDEO_SYSTEM_PROMPT + '\n\n最终提示词使用中文。')
+        self.assertEqual(messages[1]['content'][0]['text'], '按时间描述动作')
+        self.assertFalse(any('【本次实际任务与交付】' in block.get('text', '') for block in messages[1]['content']))
 
 
 if __name__ == '__main__':

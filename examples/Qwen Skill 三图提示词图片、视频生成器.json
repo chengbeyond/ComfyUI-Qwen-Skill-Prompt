@@ -1,7 +1,7 @@
 {
   "id": "c387a3b0-fbda-46d1-9c76-44840000ec29",
   "revision": 0,
-  "last_node_id": 20,
+  "last_node_id": 21,
   "last_link_id": 15,
   "nodes": [
     {
@@ -17,7 +17,7 @@
       ],
       "flags": {},
       "order": 0,
-      "mode": 0,
+      "mode": 4,
       "inputs": [],
       "outputs": [
         {
@@ -71,7 +71,7 @@
       ],
       "flags": {},
       "order": 1,
-      "mode": 0,
+      "mode": 4,
       "inputs": [],
       "outputs": [
         {
@@ -118,8 +118,8 @@
         460
       ],
       "flags": {},
-      "order": 12,
-      "mode": 0,
+      "order": 13,
+      "mode": 4,
       "inputs": [
         {
           "name": "model",
@@ -204,7 +204,8 @@
         7,
         "fixed",
         0.7,
-        768
+        768,
+        "<Subject 1> 是图片 1 中的女性主体，保留其五官、脸型、肤色与发型细节：深棕色湿润长发自然垂落，发丝呈现湿润后的光泽与细碎分叉，发顶微乱，前额有少量碎发，瞳孔为深棕色，眼神直视镜头，嘴唇呈自然微粉色，皮肤质感保留可见的毛孔与细腻的颈部线条，肩部裸露且锁骨清晰，肤色为暖调自然肤色。\n<Subject 2> 是图片 2 中的橙黑拼接不对称连衣裙，特征为：橙色紧身胸衣式上衣搭配黑色皮革束带，左肩延伸出半透明墨绿色长袖，裙摆左侧为垂坠的墨绿色薄纱，右侧为橙色短款，腰部有黑色皮质腰带与金属环扣装饰，腿部配有黑色绑带短裤与高筒绑带靴，靴子为厚底黑色皮革材质，鞋面有多条交叉绑带与金属孔眼，脚踝处有金属环扣细节。\n<Subject 3> 是图片 3 中的坐姿线稿参考，特征为：人物背部朝向镜头，臀部坐在地上，双腿弯曲并拢向前伸直，双脚平放地面，双臂向两侧张开，手掌平贴地面支撑身体，肘部微屈，肩膀自然下沉，头部略微前倾，颈部线条垂直，脊柱呈自然 S 型弯曲。\n\nThe target image shows <Subject 1> wearing <Subject 2> and adopting the pose from <Subject 3>. <Subject 1> is partially preserved; her facial features, hair texture, skin tone, and eye direction remain unchanged, while her body orientation, arm placement, leg position, and clothing layering change to match the pose and outfit. <Subject 2> is fully transferred onto <Subject 1>, covering the torso, left shoulder, right shoulder, hips, thighs, and lower legs, with the asymmetric hemline falling lower on the left side and higher on the right. The pose follows <Subject 3>: <Subject 1> sits on the ground with her back facing the camera, her buttocks resting on the floor, knees bent and thighs pressed together, feet flat on the ground in front of her, and her arms extended outward to the sides with palms flat on the surface supporting her upper body, elbows slightly bent, shoulders relaxed, and head tilted forward with the neck aligned vertically and the spine curving naturally in an S-shape.\n\nThe background is a plain light grey studio floor with a seamless transition to a slightly darker grey wall at the horizon line, creating a neutral backdrop that emphasizes the subject. The lighting is soft and diffused from the front-left, casting subtle shadows under the arms, between the legs, and beneath the body on the floor. The fabric of <Subject 2> shows realistic folds: the orange bodice has tight creases around the waist and chest, the green sheer sleeve drapes loosely over the left arm, the asymmetric skirt creates vertical folds on the left side and shorter horizontal folds on the right, and the leather boots show creases at the top and along the shaft. The wet hair on <Subject 1> clings slightly to the neck and shoulders, with individual strands visible. The contact points are clear: both palms press firmly against the floor, knees touch each other, and the boots cover the lower legs completely. The composition centers <Subject 1> in the middle of the frame"
       ],
       "widgets_values_named": {
         "request": "结合参考图编写一段可直接用于 Qwen Image 的图像生成提示词。",
@@ -214,7 +215,8 @@
         "seed": 7,
         "control_after_generate": "fixed",
         "temperature": 0.7,
-        "max_image_size": 768
+        "max_image_size": 768,
+        "提示词预览": "<Subject 1> 是图片 1 中的女性主体，保留其五官、脸型、肤色与发型细节：深棕色湿润长发自然垂落，发丝呈现湿润后的光泽与细碎分叉，发顶微乱，前额有少量碎发，瞳孔为深棕色，眼神直视镜头，嘴唇呈自然微粉色，皮肤质感保留可见的毛孔与细腻的颈部线条，肩部裸露且锁骨清晰，肤色为暖调自然肤色。\n<Subject 2> 是图片 2 中的橙黑拼接不对称连衣裙，特征为：橙色紧身胸衣式上衣搭配黑色皮革束带，左肩延伸出半透明墨绿色长袖，裙摆左侧为垂坠的墨绿色薄纱，右侧为橙色短款，腰部有黑色皮质腰带与金属环扣装饰，腿部配有黑色绑带短裤与高筒绑带靴，靴子为厚底黑色皮革材质，鞋面有多条交叉绑带与金属孔眼，脚踝处有金属环扣细节。\n<Subject 3> 是图片 3 中的坐姿线稿参考，特征为：人物背部朝向镜头，臀部坐在地上，双腿弯曲并拢向前伸直，双脚平放地面，双臂向两侧张开，手掌平贴地面支撑身体，肘部微屈，肩膀自然下沉，头部略微前倾，颈部线条垂直，脊柱呈自然 S 型弯曲。\n\nThe target image shows <Subject 1> wearing <Subject 2> and adopting the pose from <Subject 3>. <Subject 1> is partially preserved; her facial features, hair texture, skin tone, and eye direction remain unchanged, while her body orientation, arm placement, leg position, and clothing layering change to match the pose and outfit. <Subject 2> is fully transferred onto <Subject 1>, covering the torso, left shoulder, right shoulder, hips, thighs, and lower legs, with the asymmetric hemline falling lower on the left side and higher on the right. The pose follows <Subject 3>: <Subject 1> sits on the ground with her back facing the camera, her buttocks resting on the floor, knees bent and thighs pressed together, feet flat on the ground in front of her, and her arms extended outward to the sides with palms flat on the surface supporting her upper body, elbows slightly bent, shoulders relaxed, and head tilted forward with the neck aligned vertically and the spine curving naturally in an S-shape.\n\nThe background is a plain light grey studio floor with a seamless transition to a slightly darker grey wall at the horizon line, creating a neutral backdrop that emphasizes the subject. The lighting is soft and diffused from the front-left, casting subtle shadows under the arms, between the legs, and beneath the body on the floor. The fabric of <Subject 2> shows realistic folds: the orange bodice has tight creases around the waist and chest, the green sheer sleeve drapes loosely over the left arm, the asymmetric skirt creates vertical folds on the left side and shorter horizontal folds on the right, and the leather boots show creases at the top and along the shaft. The wet hair on <Subject 1> clings slightly to the neck and shoulders, with individual strands visible. The contact points are clear: both palms press firmly against the floor, knees touch each other, and the boots cover the lower legs completely. The composition centers <Subject 1> in the middle of the frame"
       }
     },
     {
@@ -230,7 +232,7 @@
       ],
       "flags": {},
       "order": 2,
-      "mode": 0,
+      "mode": 4,
       "inputs": [],
       "outputs": [
         {
@@ -253,10 +255,10 @@
         }
       },
       "widgets_values": [
-        "图1的女生换上图2的衣服"
+        "图1的女人变成穿上图2的衣服，摆出图3的姿势"
       ],
       "widgets_values_named": {
-        "value": "图1的女生换上图2的衣服"
+        "value": "图1的女人变成穿上图2的衣服，摆出图3的姿势"
       }
     },
     {
@@ -272,7 +274,7 @@
       ],
       "flags": {},
       "order": 3,
-      "mode": 0,
+      "mode": 4,
       "inputs": [],
       "outputs": [
         {
@@ -298,14 +300,14 @@
           "input_ue_unconnectable": {},
           "version": "7.8"
         },
-        "guhaiImageValue": "minimax-h3-image_00001.png"
+        "guhaiImageValue": "469b0f7b497d852a0add26813deb31e1889b7d7c1b417a1e47f0448ceaca8030.webp"
       },
       "widgets_values": [
-        "minimax-h3-image_00001.png",
+        "469b0f7b497d852a0add26813deb31e1889b7d7c1b417a1e47f0448ceaca8030.webp",
         "image"
       ],
       "widgets_values_named": {
-        "image": "minimax-h3-image_00001.png",
+        "image": "469b0f7b497d852a0add26813deb31e1889b7d7c1b417a1e47f0448ceaca8030.webp",
         "upload": "image"
       }
     },
@@ -322,7 +324,7 @@
       ],
       "flags": {},
       "order": 4,
-      "mode": 0,
+      "mode": 4,
       "inputs": [],
       "outputs": [
         {
@@ -348,14 +350,14 @@
           "input_ue_unconnectable": {},
           "version": "7.8"
         },
-        "guhaiImageValue": "PixPin_2026-12-01_13-58-34.png"
+        "guhaiImageValue": "98c3ffcfd97c8d93737651a234cda3dd75271b694beeefbcf83ced82d916dbf9.jpg"
       },
       "widgets_values": [
-        "PixPin_2026-12-01_13-58-34.png",
+        "98c3ffcfd97c8d93737651a234cda3dd75271b694beeefbcf83ced82d916dbf9.jpg",
         "image"
       ],
       "widgets_values_named": {
-        "image": "PixPin_2026-12-01_13-58-34.png",
+        "image": "98c3ffcfd97c8d93737651a234cda3dd75271b694beeefbcf83ced82d916dbf9.jpg",
         "upload": "image"
       }
     },
@@ -398,14 +400,14 @@
           "input_ue_unconnectable": {},
           "version": "7.8"
         },
-        "guhaiImageValue": "PixPin_2026-10-08_09-38-08.png"
+        "guhaiImageValue": "157f2ab430e85a83f9bde7535827724a4ba63c12be5ce8961b24f03d5d76bf81.png"
       },
       "widgets_values": [
-        "PixPin_2026-10-08_09-38-08.png",
+        "157f2ab430e85a83f9bde7535827724a4ba63c12be5ce8961b24f03d5d76bf81.png",
         "image"
       ],
       "widgets_values_named": {
-        "image": "PixPin_2026-10-08_09-38-08.png",
+        "image": "157f2ab430e85a83f9bde7535827724a4ba63c12be5ce8961b24f03d5d76bf81.png",
         "upload": "image"
       }
     },
@@ -421,8 +423,8 @@
         650.7324615152291
       ],
       "flags": {},
-      "order": 14,
-      "mode": 0,
+      "order": 15,
+      "mode": 4,
       "inputs": [
         {
           "label": "字符串",
@@ -454,7 +456,7 @@
         },
         "gh_display_preview": {
           "type": "STRING",
-          "text": "```text\nThe girl in <Picture 1> is <Subject 1>. The outfit in <Picture 2> is <Subject 2>. The target image is a close-up portrait of <Subject 1> wearing <Subject 2>, combining the facial features and hairstyle of <Subject 1> with the upper-body clothing style of <Subject 2>. <Subject 1> retains her original appearance: long black hair parted to the side, fair skin, and a slight smile, captured in a three-quarter view facing slightly right while holding a smartphone. <Subject 2> supplies the exact white tube top transferred to <Subject 1>; the tube top's fabric texture, neckline shape, and strap placement are adopted, but the original blue floral camisole is replaced entirely. <Subject 2> also supplies the denim shorts and the necklace visible in the source, with the necklace positioned at the collarbone of the new composite. The lighting shifts from the soft, warm overhead cabin lights of <Picture 1> to the cooler, slightly greenish fluorescent lighting of a subway corridor, creating a high-contrast look with distinct highlights on the hair and shoulders. The background transforms from a train interior to a tiled subway tunnel with visible yellow safety lines and distant fluorescent tubes, maintaining a shallow depth of field where the background is softly blurred. The composition keeps the subject centered but slightly off-axis, with a tilt to the camera angle reminiscent of a casual, candid street snap. The image contains no text, letters or numbers.\n```\n\nAspect ratio: 3:4",
+          "text": "<Subject 1> 是图片 1 中的女性主体，保留其五官、脸型、肤色与发型细节：深棕色湿润长发自然垂落，发丝呈现湿润后的光泽与细碎分叉，发顶微乱，前额有少量碎发，瞳孔为深棕色，眼神直视镜头，嘴唇呈自然微粉色，皮肤质感保留可见的毛孔与细腻的颈部线条，肩部裸露且锁骨清晰，肤色为暖调自然肤色。\n<Subject 2> 是图片 2 中的橙黑拼接不对称连衣裙，特征为：橙色紧身胸衣式上衣搭配黑色皮革束带，左肩延伸出半透明墨绿色长袖，裙摆左侧为垂坠的墨绿色薄纱，右侧为橙色短款，腰部有黑色皮质腰带与金属环扣装饰，腿部配有黑色绑带短裤与高筒绑带靴，靴子为厚底黑色皮革材质，鞋面有多条交叉绑带与金属孔眼，脚踝处有金属环扣细节。\n<Subject 3> 是图片 3 中的坐姿线稿参考，特征为：人物背部朝向镜头，臀部坐在地上，双腿弯曲并拢向前伸直，双脚平放地面，双臂向两侧张开，手掌平贴地面支撑身体，肘部微屈，肩膀自然下沉，头部略微前倾，颈部线条垂直，脊柱呈自然 S 型弯曲。\n\nThe target image shows <Subject 1> wearing <Subject 2> and adopting the pose from <Subject 3>. <Subject 1> is partially preserved; her facial features, hair texture, skin tone, and eye direction remain unchanged, while her body orientation, arm placement, leg position, and clothing layering change to match the pose and outfit. <Subject 2> is fully transferred onto <Subject 1>, covering the torso, left shoulder, right shoulder, hips, thighs, and lower legs, with the asymmetric hemline falling lower on the left side and higher on the right. The pose follows <Subject 3>: <Subject 1> sits on the ground with her back facing the camera, her buttocks resting on the floor, knees bent and thighs pressed together, feet flat on the ground in front of her, and her arms extended outward to the sides with palms flat on the surface supporting her upper body, elbows slightly bent, shoulders relaxed, and head tilted forward with the neck aligned vertically and the spine curving naturally in an S-shape.\n\nThe background is a plain light grey studio floor with a seamless transition to a slightly darker grey wall at the horizon line, creating a neutral backdrop that emphasizes the subject. The lighting is soft and diffused from the front-left, casting subtle shadows under the arms, between the legs, and beneath the body on the floor. The fabric of <Subject 2> shows realistic folds: the orange bodice has tight creases around the waist and chest, the green sheer sleeve drapes loosely over the left arm, the asymmetric skirt creates vertical folds on the left side and shorter horizontal folds on the right, and the leather boots show creases at the top and along the shaft. The wet hair on <Subject 1> clings slightly to the neck and shoulders, with individual strands visible. The contact points are clear: both palms press firmly against the floor, knees touch each other, and the boots cover the lower legs completely. The composition centers <Subject 1> in the middle of the frame",
           "images": [],
           "audio": [],
           "video": []
@@ -475,12 +477,12 @@
         1287.2761055335777
       ],
       "size": [
-        505.1739949172945,
-        473.22112466781914
+        267.5703125,
+        532
       ],
       "flags": {},
-      "order": 13,
-      "mode": 4,
+      "order": 14,
+      "mode": 0,
       "inputs": [
         {
           "name": "model",
@@ -558,26 +560,30 @@
       "widgets_values": [
         "把视频里的人物替换成参考图中的人物，写一段可直接用于视频生成的提示词。",
         "人物、服装、身份：保留五官、脸型、肤色与发型，保持人物一致性\n",
-        24,
+        30,
         8,
         "中文",
         2048,
-        1065274113536713,
+        216678958773264,
         "randomize",
         0.7,
-        512
+        512,
+        0,
+        "subject_definitions:\n<Subject 1> 是一位身着蓝色刺绣旗袍、头戴白色蝴蝶结发饰、脚穿白色系带高筒靴的年轻女性，拥有深色长发和清晰的五官轮廓，保持人物一致性。\n<Video 1> 是一段人物特写镜头，原主体身穿白色吊带裙，站在绿树成荫的户外阳光下，双眼闭合，面部表情柔和宁静，头部微微向上仰起，随后缓慢向一侧转动。\n\nsummary:\n这是一段全参考视频编辑任务，将 <Video 1> 中的白色吊带裙女性完整替换为 <Picture 1> 中的蓝色旗袍女性，目标人物保留指定参考图的五官、脸型、肤色、发型、帽子和服装特征，同时完成 <Video 1> 中闭眼仰头及转头的神态与头部动作。\n\nretention_analysis:\n目标 <Subject 1> 的身份特征（五官、脸型、肤色、发型、帽子、服装）从 <Picture 1> 中 fully_preserved（完全保留）。\n<Video 1> 的动作（闭眼、仰头、转头）、神态（宁静、柔和）、场景（户外绿树）、构图（人物居中特写）及光线（自然阳光）被 partially_preserved（部分保留），原人物的白色服装及具体发型细节被替换为参考图特征。\n\ndetailed_description:\n起初，<Subject 1> 位于 <Video 1> 的原始位置，身处绿意盎然的户外树林中，阳光透过树叶洒在身上，光线明亮柔和。她身穿一件蓝色刺绣旗袍，搭配白色蝴蝶结发饰和白色高筒靴，双眼闭合，嘴角微微上扬，面部表情平静而安详。\n随后，<Subject 1> 保持闭眼状态，头部微微向上仰起，面部沐浴在斑驳的阳光中，神态放松。\n末尾，<Subject 1> 的头部缓慢向一侧转动，视线随头部方向移动（尽管双眼闭合），保持着柔和宁静的整体氛围。整个过程中，镜头保持相对稳定，聚焦于人物上半身及面部表情的细微变化，背景为虚化的绿色树林。\n\noverall_soundscape:\n未提供音轨，不新增声音设计。\n\nnon_diegetic_music:\n不新增配乐。"
       ],
       "widgets_values_named": {
         "request": "把视频里的人物替换成参考图中的人物，写一段可直接用于视频生成的提示词。",
         "reference_roles": "人物、服装、身份：保留五官、脸型、肤色与发型，保持人物一致性\n",
-        "fps": 24,
+        "fps": 30,
         "max_frames": 8,
         "language": "中文",
         "max_tokens": 2048,
-        "seed": 1065274113536713,
+        "seed": 216678958773264,
         "control_after_generate": "randomize",
         "temperature": 0.7,
-        "max_image_size": 512
+        "max_image_size": 512,
+        "frame_interval_seconds": 0,
+        "提示词预览": "subject_definitions:\n<Subject 1> 是一位身着蓝色刺绣旗袍、头戴白色蝴蝶结发饰、脚穿白色系带高筒靴的年轻女性，拥有深色长发和清晰的五官轮廓，保持人物一致性。\n<Video 1> 是一段人物特写镜头，原主体身穿白色吊带裙，站在绿树成荫的户外阳光下，双眼闭合，面部表情柔和宁静，头部微微向上仰起，随后缓慢向一侧转动。\n\nsummary:\n这是一段全参考视频编辑任务，将 <Video 1> 中的白色吊带裙女性完整替换为 <Picture 1> 中的蓝色旗袍女性，目标人物保留指定参考图的五官、脸型、肤色、发型、帽子和服装特征，同时完成 <Video 1> 中闭眼仰头及转头的神态与头部动作。\n\nretention_analysis:\n目标 <Subject 1> 的身份特征（五官、脸型、肤色、发型、帽子、服装）从 <Picture 1> 中 fully_preserved（完全保留）。\n<Video 1> 的动作（闭眼、仰头、转头）、神态（宁静、柔和）、场景（户外绿树）、构图（人物居中特写）及光线（自然阳光）被 partially_preserved（部分保留），原人物的白色服装及具体发型细节被替换为参考图特征。\n\ndetailed_description:\n起初，<Subject 1> 位于 <Video 1> 的原始位置，身处绿意盎然的户外树林中，阳光透过树叶洒在身上，光线明亮柔和。她身穿一件蓝色刺绣旗袍，搭配白色蝴蝶结发饰和白色高筒靴，双眼闭合，嘴角微微上扬，面部表情平静而安详。\n随后，<Subject 1> 保持闭眼状态，头部微微向上仰起，面部沐浴在斑驳的阳光中，神态放松。\n末尾，<Subject 1> 的头部缓慢向一侧转动，视线随头部方向移动（尽管双眼闭合），保持着柔和宁静的整体氛围。整个过程中，镜头保持相对稳定，聚焦于人物上半身及面部表情的细微变化，背景为虚化的绿色树林。\n\noverall_soundscape:\n未提供音轨，不新增声音设计。\n\nnon_diegetic_music:\n不新增配乐。"
       }
     },
     {
@@ -593,7 +599,7 @@
       ],
       "flags": {},
       "order": 6,
-      "mode": 4,
+      "mode": 0,
       "inputs": [],
       "outputs": [
         {
@@ -619,14 +625,14 @@
           "input_ue_unconnectable": {},
           "version": "7.8"
         },
-        "guhaiImageValue": "PixPin_2026-10-08_09-38-08.png"
+        "guhaiImageValue": "c0ee701778f7ccfb0d97b19d30b98d2ddb907ecd317453ba1b8a96d86ff06000.jpg"
       },
       "widgets_values": [
-        "PixPin_2026-10-08_09-38-08.png",
+        "c0ee701778f7ccfb0d97b19d30b98d2ddb907ecd317453ba1b8a96d86ff06000.jpg",
         "image"
       ],
       "widgets_values_named": {
-        "image": "PixPin_2026-10-08_09-38-08.png",
+        "image": "c0ee701778f7ccfb0d97b19d30b98d2ddb907ecd317453ba1b8a96d86ff06000.jpg",
         "upload": "image"
       }
     },
@@ -643,7 +649,7 @@
       ],
       "flags": {},
       "order": 7,
-      "mode": 4,
+      "mode": 0,
       "inputs": [],
       "outputs": [
         {
@@ -666,10 +672,10 @@
         }
       },
       "widgets_values": [
-        "将视频1里的人物替换为图一里的人物，保持视频里面其他元素不变"
+        "人物身份与服装：保留图1的五官、脸型、肤色、发型、帽子和服装；动作、神态、场景与镜头跟随视频1。"
       ],
       "widgets_values_named": {
-        "value": "将视频1里的人物替换为图一里的人物，保持视频里面其他元素不变"
+        "value": "人物身份与服装：保留图1的五官、脸型、肤色、发型、帽子和服装；动作、神态、场景与镜头跟随视频1。"
       }
     },
     {
@@ -681,11 +687,11 @@
       ],
       "size": [
         210,
-        669
+        653
       ],
       "flags": {},
       "order": 8,
-      "mode": 4,
+      "mode": 0,
       "inputs": [
         {
           "label": "批次管理",
@@ -814,7 +820,7 @@
         }
       },
       "widgets_values": {
-        "video": "Sora.mp4",
+        "video": "video-4.mp4",
         "force_rate": 0,
         "custom_width": 0,
         "custom_height": 0,
@@ -827,7 +833,7 @@
           "hidden": false,
           "paused": false,
           "params": {
-            "filename": "Sora.mp4",
+            "filename": "video-4.mp4",
             "type": "input",
             "format": "video/mp4",
             "force_rate": 0,
@@ -840,7 +846,7 @@
         }
       },
       "widgets_values_named": {
-        "video": "Sora.mp4",
+        "video": "video-4.mp4",
         "force_rate": 0,
         "custom_width": 0,
         "custom_height": 0,
@@ -853,7 +859,7 @@
           "hidden": false,
           "paused": false,
           "params": {
-            "filename": "Sora.mp4",
+            "filename": "video-4.mp4",
             "type": "input",
             "format": "video/mp4",
             "force_rate": 0,
@@ -879,7 +885,7 @@
       ],
       "flags": {},
       "order": 9,
-      "mode": 4,
+      "mode": 0,
       "inputs": [],
       "outputs": [
         {
@@ -902,13 +908,13 @@
         }
       },
       "widgets_values": [
-        "h3-prompt-writing",
+        "h3-character-replacement",
         true,
         "",
         "根据用户原始提示词与实际参考图直接交付完善后的中文成品提示词，不提问、不解释、不复述任务。Skill 只提供写作方法，严格区分每张参考图的用途，写明观察到的实际颜色、款式与姿态；不得混用人物身份或编造未提供的图片。"
       ],
       "widgets_values_named": {
-        "skill_name": "h3-prompt-writing",
+        "skill_name": "h3-character-replacement",
         "include_references": true,
         "extra_directory": "",
         "instructions": "根据用户原始提示词与实际参考图直接交付完善后的中文成品提示词，不提问、不解释、不复述任务。Skill 只提供写作方法，严格区分每张参考图的用途，写明观察到的实际颜色、款式与姿态；不得混用人物身份或编造未提供的图片。"
@@ -927,7 +933,7 @@
       ],
       "flags": {},
       "order": 10,
-      "mode": 4,
+      "mode": 0,
       "inputs": [],
       "outputs": [
         {
@@ -976,12 +982,12 @@
         977.1572685178887
       ],
       "size": [
-        696.1557440110487,
-        737.2474991948042
+        744.0505017125811,
+        758.9141752978784
       ],
       "flags": {},
-      "order": 15,
-      "mode": 4,
+      "order": 16,
+      "mode": 0,
       "inputs": [
         {
           "label": "字符串",
@@ -1013,7 +1019,7 @@
         },
         "gh_display_preview": {
           "type": "STRING",
-          "text": "For the target video, at 0.00 seconds into the target video, <Picture 1> (from [Shot 1]) is fully referenced.\n\nintegrated_multimodal_description: [Shot 1] Live-action, cinematic, a medium close-up shot begins from <Picture 1>, framing the young man shown in the reference image: he has short, neat black hair, a fair complexion, and is wearing a plain black short-sleeved T-shirt and blue jeans. He stands against a plain, bright white background with soft, even lighting.\n\nAs the shot progresses, the subject's appearance gradually transitions to match the source video's context while retaining his identity. He remains in a static, centered pose. His facial expression shifts subtly from a neutral, calm look to a slightly furrowed brow and widened eyes, conveying a sense of mild surprise or curiosity. By the end of the shot, his expression softens into a faint, subtle smile.\n\nThe camera maintains a static position throughout, keeping the subject centered in the frame with a shallow depth of field that keeps the background softly blurred.\n\noverall_soundscape: A quiet, ambient indoor hum, likely from air conditioning or ventilation, underpins the scene. There are no distinct physical action sounds, as the subject remains mostly still.\n\nnon_diegetic_music: N/A",
+          "text": "subject_definitions:\n<Subject 1> 是一位身着蓝色刺绣旗袍、头戴白色蝴蝶结发饰、脚穿白色系带高筒靴的年轻女性，拥有深色长发和清晰的五官轮廓，保持人物一致性。\n<Video 1> 是一段人物特写镜头，原主体身穿白色吊带裙，站在绿树成荫的户外阳光下，双眼闭合，面部表情柔和宁静，头部微微向上仰起，随后缓慢向一侧转动。\n\nsummary:\n这是一段全参考视频编辑任务，将 <Video 1> 中的白色吊带裙女性完整替换为 <Picture 1> 中的蓝色旗袍女性，目标人物保留指定参考图的五官、脸型、肤色、发型、帽子和服装特征，同时完成 <Video 1> 中闭眼仰头及转头的神态与头部动作。\n\nretention_analysis:\n目标 <Subject 1> 的身份特征（五官、脸型、肤色、发型、帽子、服装）从 <Picture 1> 中 fully_preserved（完全保留）。\n<Video 1> 的动作（闭眼、仰头、转头）、神态（宁静、柔和）、场景（户外绿树）、构图（人物居中特写）及光线（自然阳光）被 partially_preserved（部分保留），原人物的白色服装及具体发型细节被替换为参考图特征。\n\ndetailed_description:\n起初，<Subject 1> 位于 <Video 1> 的原始位置，身处绿意盎然的户外树林中，阳光透过树叶洒在身上，光线明亮柔和。她身穿一件蓝色刺绣旗袍，搭配白色蝴蝶结发饰和白色高筒靴，双眼闭合，嘴角微微上扬，面部表情平静而安详。\n随后，<Subject 1> 保持闭眼状态，头部微微向上仰起，面部沐浴在斑驳的阳光中，神态放松。\n末尾，<Subject 1> 的头部缓慢向一侧转动，视线随头部方向移动（尽管双眼闭合），保持着柔和宁静的整体氛围。整个过程中，镜头保持相对稳定，聚焦于人物上半身及面部表情的细微变化，背景为虚化的绿色树林。\n\noverall_soundscape:\n未提供音轨，不新增声音设计。\n\nnon_diegetic_music:\n不新增配乐。",
           "images": [],
           "audio": [],
           "video": []
@@ -1063,6 +1069,39 @@
           "version": "7.8"
         }
       }
+    },
+    {
+      "id": 21,
+      "type": "Note",
+      "pos": [
+        1105.7654191508607,
+        1868.1564686528448
+      ],
+      "size": [
+        379.8227954633285,
+        129.815552502758
+      ],
+      "flags": {},
+      "order": 12,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [],
+      "title": "均匀抽样帧数",
+      "properties": {
+        "ue_properties": {
+          "widget_ue_connectable": {},
+          "version": "7.8",
+          "input_ue_unconnectable": {}
+        }
+      },
+      "widgets_values": [
+        "均匀抽样帧数\t建议用途\n8\t        先快速看整体内容\n16\t        日常起点，先用这个\n24–32\t        动作变化多、切镜较密时尝试\n\n抽帧间隔为 0 时，均匀抽样帧数设为 8，就是从整段视频中总共选取 8 帧，一次送入模型分析。"
+      ],
+      "widgets_values_named": {
+        "text": "均匀抽样帧数\t建议用途\n8\t        先快速看整体内容\n16\t        日常起点，先用这个\n24–32\t        动作变化多、切镜较密时尝试\n\n抽帧间隔为 0 时，均匀抽样帧数设为 8，就是从整段视频中总共选取 8 帧，一次送入模型分析。"
+      },
+      "color": "#432",
+      "bgcolor": "#653"
     }
   ],
   "links": [
@@ -1201,10 +1240,10 @@
   "extra": {
     "ue_links": [],
     "ds": {
-      "scale": 0.7247295000000008,
+      "scale": 0.5445000000000013,
       "offset": [
-        573.060910451935,
-        81.91125916032246
+        384.37244841197617,
+        -584.2276547405359
       ]
     },
     "links_added_by_ue": [],

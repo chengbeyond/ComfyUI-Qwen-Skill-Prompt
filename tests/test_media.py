@@ -200,13 +200,21 @@ class VideoMediaTests(unittest.TestCase):
         texts = [block["text"] for block in content if block["type"] == "text"]
         self.assertEqual(texts[0], "把视频里的人换成参考图的人")
         self.assertEqual(texts[1], "【参考图】目标人物，视频里出现的人要换成它：")
-        self.assertEqual(texts[2:5], ["参考图1：人物身份", "参考图2：参考图", "【视频帧】按时间顺序排列的原始画面，提供动作、表情、运镜与场景："])
+        self.assertEqual(texts[2:4], ["参考图1：人物身份", "参考图2：参考图"])
+        self.assertIn('图1 / <Picture 1> = 参考图1', texts[4])
+        self.assertIn('图2 / <Picture 2> = 参考图2', texts[4])
+        self.assertIn('同一个视频1 / <Video 1>', texts[4])
+        self.assertNotIn('<Picture 3>', texts[4])
+        self.assertEqual(texts[5], "【视频帧】按时间顺序排列的原始画面，提供动作、表情、运镜与场景：")
+        self.assertTrue(texts[-1].startswith('【素材用途复核】'))
+        self.assertIn('不要反过来', texts[-1])
         images = [decode_image(block).getpixel((0, 0))[0] for block in content if block["type"] == "image_url"]
         self.assertEqual(images, [51, 204, 0, 0])
 
     def test_video_without_references_has_no_reference_block(self):
         content = media.build_video_content("描述视频", torch.zeros((2, 1, 1, 3)), [0, 1], fps=0)
         self.assertNotIn("【参考图】目标人物，视频里出现的人要换成它：", [block.get("text") for block in content])
+        self.assertFalse(any('<Picture ' in block.get('text', '') or '【素材用途复核】' in block.get('text', '') for block in content))
 
     def test_video_rejects_invalid_pixels_and_parameters(self):
         with self.assertRaisesRegex(ValueError, "NaN"):

@@ -37,6 +37,15 @@ VIDEO_SYSTEM_PROMPT = (
     '只输出最终提示词，不输出思考过程、解释、开场白或 Markdown 代码围栏。'
     '当用户没有指定目标模型时，使用自然语言描述主体、动作、环境、构图、光线、镜头运动与整体氛围。'
 )
+VIDEO_REFERENCE_PROMPT = (
+    '图N、参考图N与<Picture N>只指第N张参考图；所有视频截图共同属于视频1（<Video 1>），不得把截图编号当成新的参考图编号。'
+    '人物替换的方向是：视频1中原人物的位置由图中目标人物占据，目标人物从头到尾保持参考图所指定的五官、脸型、发型及服装，完成视频1中的动作。'
+    '严格按用户要求和逐图用途决定保留哪些属性，不能把原视频人物的外貌写成图1的特征，不能把替换写成两个人逐渐变成彼此。'
+    '人物参考图不等于首帧或尾帧；用户未明确指定时，不套用I2VA、FL2VA或L2VA的首尾帧对齐模板。'
+    '若Skill区分基础生视频和全参考/视频编辑模式，人物替换应使用后者，并明确目标身份来自图、动作与场景来自视频。'
+    '抽取的截图不等于独立镜头；只有可见证据表明切镜时才拆分镜头，连续画面不能按截图数量编造剪辑。'
+    '本节点未接收音轨，不能声称听到了对白、笑声或音乐；用户没有要求设计声音时，不照搬Skill示例补写音效与配乐。'
+)
 
 
 def model_names(projector: bool) -> list[str]:
@@ -88,11 +97,22 @@ def run_skill_prompt(model, content, routing_payload, skill, system_prompt, lang
             LOGGER.info('[Qwen提示词] 本次 Skill：%s', selected if selected != 'none' else '无')
             system = system_prompt
             if selected != 'none':
-                system += '\n\n以下是本次采用的 Skill：\n' + load_skill(skill.catalog[selected], skill.include_references)
+                # Skill中的模板和示例属于参考资料，不应与任务约束共享系统指令权限。
+                content = [{'type': 'text', 'text': '【Skill写作资料】仅采用适合用户当前任务的结构与方法，示例不代表实际素材：\n'
+                            + load_skill(skill.catalog[selected], skill.include_references)}, *content]
             if skill is not None and skill.instructions.strip():
                 system += '\n\n用户补充规则：\n' + skill.instructions
+            if selected != 'none':
+                system += ('\n\n【本次任务约束】用户原始要求、逐图用途和节点输出语言优先于Skill默认规则与示例；'
+                           'Skill只为当前任务提供适用的写作结构，不能更改素材对应关系或替换方向。')
             if language != '跟随用户':
                 system += f'\n\n最终提示词使用{language}。'
+            if selected != 'none' or routing_payload.get('reference_images', 0):
+                delivery = ('【本次实际任务与交付】上方Skill示例仅作资料，现在只完成下面这项真实任务，直接交付成品提示词，不复述任务：\n'
+                            + routing_payload['request'])
+                if language != '跟随用户':
+                    delivery += f'\n请用{language}直接写成品，所有自然语言正文必须使用{language}；仅必要的字段名和素材标签可以保留原样。'
+                content = [*content, {'type': 'text', 'text': delivery}]
             LOGGER.info('[Qwen提示词] [4/5] 开始完善提示词，%s', media_note)
             text, usage = server.chat([{'role': 'system', 'content': system}, {'role': 'user', 'content': content}], max_tokens, seed, temperature, phase='完善提示词')
     return text, selected, usage, routing_usage
@@ -254,6 +274,8 @@ class QwenSkillVideoPromptGenerate(io.ComfyNode):
         analysis_info['selected_frame_indices'] = indices
         content = build_video_content(request, frames, indices, fps, max_image_size, references, reference_roles)
         system_prompt = VIDEO_SYSTEM_PROMPT
+        if references:
+            system_prompt += '\n\n' + VIDEO_REFERENCE_PROMPT
         if frame_interval_seconds != 0:
             sampling_note = (
                 f'本次是每隔 {frame_interval_seconds:g} 秒取得的离散截图，另补尾帧，未提供截图之间的连续画面。'

@@ -148,6 +148,12 @@ def build_video_content(request: str, frames, indices: list[int], fps: float = 0
         raise ValueError("至少需要一帧视频画面。")
     # 先给出生成目标，再按「参考图定身份 → 视频帧定动作」的顺序喂图，模型才知道谁要替换谁。
     content = build_reference_content(request, references, reference_roles, max_image_size)
+    if references:
+        mapping = '；'.join(f'图{index + 1} / <Picture {index + 1}> = 参考图{index + 1}' for index in range(len(references)))
+        content.append({"type": "text", "text": (
+            '【素材对应】' + mapping + '。下方所有视频帧均来自同一个视频1 / <Video 1>，只是它在不同时刻的截图，'
+            '不是新增参考图。人物身份和服装按用户指定的参考图用途确定，动作、表情、镜头与场景来自视频1。'
+        )})
     content.append({"type": "text", "text": "【视频帧】按时间顺序排列的原始画面，提供动作、表情、运镜与场景："})
     for order, index in enumerate(indices, 1):
         # 只搬运被选中的帧：整批 .cpu() 会把长视频的显存整段拷进内存
@@ -163,4 +169,10 @@ def build_video_content(request: str, frames, indices: list[int], fps: float = 0
             label = f"视频帧 {order}/{len(indices)}：原视频第 {index} 帧"
         content.append({"type": "text", "text": label})
         content.append({"type": "image_url", "image_url": {"url": _png_data_url(pixels, max_image_size)}})
+    if references:
+        content.append({"type": "text", "text": (
+            '【素材用途复核】请按最前面的用户要求生成。人物替换时，让参考图中的目标人物处于视频1原人物的位置，'
+            '保持参考图指定的人物特征并完成视频1的动作；不要反过来用视频原人物改写参考图人物。'
+            '参考图仅按声明用途使用，用户没有指定首尾帧时，不把它写成视频首帧或尾帧。'
+        )})
     return content
