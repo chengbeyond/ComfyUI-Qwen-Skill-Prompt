@@ -47,9 +47,34 @@ VIDEO_REFERENCE_PROMPT = (
     '本节点未接收音轨，不能声称听到了对白、笑声或音乐；用户没有要求设计声音时，不照搬Skill示例补写音效与配乐。'
 )
 CHARACTER_REPLACEMENT_SKILL = 'h3-character-replacement'
+CHARACTER_REPLACEMENT_WORKFLOWS = {
+    CHARACTER_REPLACEMENT_SKILL: 'native_ref2va',
+    'h3-character-replacement-remake': 'feihou_remake',
+}
+CHARACTER_REPLACEMENT_PATH_PROMPTS = {
+    'native_ref2va': (
+        '本次提示词用于轻量H3原生Ref2VA工作流，使用[video editing + reference generation]，'
+        '<Video 1>: partially_preserved，并明确目标原身份属于编辑范围；每张实际使用的<Picture N>: attribute_transfer。'
+        '不要把历史要求中的Remake字样当作下游已启用Remake，不输出Remake专用保留模板或运行配置。'
+    ),
+    'feihou_remake': (
+        '本次提示词用于FeiHou Remake工作流，使用[video editing + character replacement]，'
+        '<Video 1> (source video editing): fully_preserved后立即限定只保留场景、镜头、表演等，'
+        '明确目标原身份属于编辑范围；<Picture N>: reference。不要声称已检查下游开关或模糊状态。'
+    ),
+}
 CHARACTER_REPLACEMENT_SYSTEM_PROMPT = (
     '你是MiniMax H3人物替换提示词助手。本次只向你提供目标参考图，没有提供原视频画面或音轨。'
-    '参考图N对应<Picture N>，严格按逐图用途提取目标身份、发型和可见服装；看不清的部位由参考图约束，不猜测。'
+    '参考图N对应<Picture N>，先按用户明确的替换范围决定要迁移的属性，再按逐图用途确定其来源；看不清的部位由参考图约束，不猜测。'
+    '用户明确的局部替换范围优先于宽泛的图卡用途：只换脸时仅描述参考图面部，所有段落均不描述或迁移参考发型、衣服和配饰，原发型与原服装保持不变；'
+    '只换脸时直接用“目标面部身份来自<Picture N>”绑定身份，不枚举参考人物的外观特征，避免把整个人物描述带入局部替换。'
+    '换脸和发型时仅增加参考头发，仍不描述参考衣服；只有要求替换服装时才描述对应服装图的可见款式。不能用“若一致则融合”之类条件覆盖保留要求。'
+    '整人替换时，subject_definitions先绑定面部身份并写少量清晰可见的面部或发型特征，再写可见服装；不能仅描写衣服。'
+    '原演员的面部身份以及要求修改的发型、服装必须明确写为编辑范围，不在原视频保留范围内。'
+    '排除旧外貌时只写“原面部身份、原发型、原服装”，不要把参考图的目标发色或衣服误写成原演员的特征。'
+    '参考图的手机、自拍动作和静态笑容不是身份属性，连subject_definitions也不要写入；只看见上身时写可见上衣，不猜裙装或下装。'
+    'subject_definitions不写年龄、神态、表情或动作，明确每个目标的面部身份来自实际<Picture N>；主体标签始终写成<Subject N>。'
+    '先在内部按本次要求确定修改属性与保留属性，所有段落保持同一分工；要求图1提供身份和发型、图2提供服装时，这些均为修改属性，不能在summary或其他段落又写保留原发型、原服装。'
     '下游H3会直接接收待编辑视频<Video 1>，所以这里只编写人物外貌替换差异，'
     '目标人物在原视频的位置逐帧沿用原动作、表情、视线、手部位置、物体交互、场景、构图和剪辑。'
     '没有观察过原视频，不编造它的场景、演员外貌、配饰或动作时序，不把图片背景或姿势当成视频内容。'
@@ -104,12 +129,14 @@ def run_skill_prompt(model, content, routing_payload, skill, system_prompt, lang
                 else:
                     selected = 'none'
             LOGGER.info('[Qwen提示词] 本次 Skill：%s', selected if selected != 'none' else '无')
-            if selected == CHARACTER_REPLACEMENT_SKILL and replacement_content is not None:
+            if selected in CHARACTER_REPLACEMENT_WORKFLOWS and replacement_content is not None:
                 # 原视频已由H3直接参考，隔离原演员像素，避免重复帧污染目标身份。
                 content = replacement_content
                 system_prompt = CHARACTER_REPLACEMENT_SYSTEM_PROMPT
                 media_note = f'参考图 {routing_payload["reference_images"]} 张；原视频由下游H3保留，不送入本次识别'
             system = system_prompt
+            if selected in CHARACTER_REPLACEMENT_WORKFLOWS:
+                system += '\n\n【所选提示词路径】' + CHARACTER_REPLACEMENT_PATH_PROMPTS[CHARACTER_REPLACEMENT_WORKFLOWS[selected]]
             if selected != 'none':
                 # Skill中的模板和示例属于参考资料，不应与任务约束共享系统指令权限。
                 content = [{'type': 'text', 'text': '【Skill写作资料】仅采用适合用户当前任务的结构与方法，示例不代表实际素材：\n'
@@ -287,9 +314,9 @@ class QwenSkillVideoPromptGenerate(io.ComfyNode):
         video_frames = len(indices)
         analysis_info['selected_frame_indices'] = indices
         replacement_content = None
-        if references and skill is not None and skill.selected in (CHARACTER_REPLACEMENT_SKILL, 'auto'):
+        if references and skill is not None and (skill.selected in CHARACTER_REPLACEMENT_WORKFLOWS or skill.selected == 'auto'):
             replacement_content = build_reference_content(request, references, reference_roles, max_image_size)
-        if replacement_content is not None and skill.selected == CHARACTER_REPLACEMENT_SKILL:
+        if replacement_content is not None and skill.selected in CHARACTER_REPLACEMENT_WORKFLOWS:
             content = list(replacement_content)
         else:
             content = build_video_content(request, frames, indices, fps, max_image_size, references, reference_roles)
@@ -315,10 +342,13 @@ class QwenSkillVideoPromptGenerate(io.ComfyNode):
             media_note=f'参考图 {len(references)} 张、视频帧 {video_frames} 张（输入 {total_frames} 帧）',
             replacement_content=replacement_content,
         )
-        if selected == CHARACTER_REPLACEMENT_SKILL and replacement_content is not None:
+        if selected in CHARACTER_REPLACEMENT_WORKFLOWS and replacement_content is not None:
             video_frames = 0
             analysis_info = {'analysis_mode': 'reference_only_edit', 'selected_frame_indices': [],
                              'video_frame_policy': 'retained_by_h3'}
+        if selected in CHARACTER_REPLACEMENT_WORKFLOWS:
+            # 记录提示词的目标路径，不代表检测或修改了下游工作流。
+            analysis_info['prompt_workflow'] = CHARACTER_REPLACEMENT_WORKFLOWS[selected]
         LOGGER.info('[Qwen提示词] [5/5] 完成，输出 %d 个字符，模型已释放，总用时 %.1f 秒', len(text), time.monotonic() - started)
         info = json.dumps({'selected_skill': selected, 'reference_images': len(references), 'video_frames': video_frames, 'source_frames': total_frames, 'usage': usage, 'routing_usage': routing_usage, 'model_released': True, **analysis_info}, ensure_ascii=False, indent=2)
         return io.NodeOutput(text, info, ui={'text': [text], 'qwen_info': [info]})
